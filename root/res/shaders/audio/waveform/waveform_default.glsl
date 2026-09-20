@@ -1,4 +1,4 @@
-#version 430
+#version 310 es
 
 layout(local_size_x = 1, local_size_y = 64) in;
 
@@ -6,7 +6,7 @@ layout(std430, binding = 0) readonly buffer WaveformBuffer {
     float samples[];
 };
 
-layout(rgba8, binding = 1) uniform writeonly image2D outputTexture;
+layout(rgba8, binding = 1) uniform writeonly highp image2D outputTexture;
 
 uniform int sampleCount;
 uniform float minVal;
@@ -70,7 +70,7 @@ void main() {
 
     vec4 color = backgroundColor;
 
-    if (pixel.y >= waveformYMax && pixel.y <= waveformYMin) {
+    if (float(pixel.y) >= waveformYMax && float(pixel.y) <= waveformYMin) {
         color = waveformColor;
     }
 

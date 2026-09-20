@@ -1,4 +1,4 @@
-#version 430
+#version 310 es
 
 // @TODO: add configurable segments (# bars, freq range per bar)
 
@@ -8,7 +8,7 @@ layout(std430, binding = 0) readonly buffer WaveformBuffer {
     float samples[];
 };
 
-layout(rgba8, binding = 1) uniform writeonly image2D outputTexture;
+layout(rgba8, binding = 1) uniform writeonly highp image2D outputTexture;
 
 uniform int sampleCount;
 uniform float minVal;
@@ -63,7 +63,7 @@ void main() {
         float yMin = (1.0 - normalizedMin) * float(size.y - 1);
         float yMax = (1.0 - normalizedMax) * float(size.y - 1);
 
-        if (pixel.y >= yMax && pixel.y <= yMin) {
+        if (float(pixel.y) >= yMax && float(pixel.y) <= yMin) {
             color = lineColor;
         }
 

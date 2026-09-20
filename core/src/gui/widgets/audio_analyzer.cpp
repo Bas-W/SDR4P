@@ -935,11 +935,8 @@ namespace audio_analyzer {
         std::string resDir = core::configManager.conf["resourcesDirectory"];
         core::configManager.release();
 
-#ifdef __ANDROID__
-        std::string shaderPath = resDir + "/shaders/audio/waveform/waveform_default_android.glsl";
-#else
         std::string shaderPath = resDir + "/shaders/audio/waveform/waveform_default.glsl";
-#endif
+
         if (std::filesystem::is_regular_file(shaderPath)) {
             flog::info("Loading shader file: \"{}\"", shaderPath);
             std::FILE* file = fopen(shaderPath.c_str(), "r");
@@ -962,11 +959,7 @@ namespace audio_analyzer {
             flog::error("Failed to load waveform shader, invalid path");
         }
 
-#ifdef __ANDROID__
-        shaderPath = resDir + "/shaders/audio/fft/line/fft_line_default_android.glsl";
-#else
         shaderPath = resDir + "/shaders/audio/fft/line/fft_line_default.glsl";
-#endif
         if (std::filesystem::is_regular_file(shaderPath)) {
             flog::info("Loading shader file: \"{}\"", shaderPath);
             std::FILE* file = fopen(shaderPath.c_str(), "r");
