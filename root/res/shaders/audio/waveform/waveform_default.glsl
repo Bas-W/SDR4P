@@ -2,11 +2,11 @@
 
 layout(local_size_x = 1, local_size_y = 64) in;
 
-layout(std430, binding = 0) readonly buffer WaveformBuffer {
+layout(rgba8, binding = 0) uniform writeonly highp image2D outputTexture;
+
+layout(std430, binding = 1) readonly buffer WaveformBuffer {
     float samples[];
 };
-
-layout(rgba8, binding = 1) uniform writeonly highp image2D outputTexture;
 
 uniform int sampleCount;
 uniform float minVal;

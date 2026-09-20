@@ -24,20 +24,22 @@ namespace audio_analyzer {
 
     constexpr const char* waveformDisp_shader_name_default = "waveform";
 
-    constexpr uint waveformDisp_display_size_min = 256;
+    constexpr uint waveformDisp_display_size_min = 32;
     constexpr uint waveformDisp_display_size_max = 4096;
     constexpr uint32_t waveformDisp_display_width_default = 1024;
     constexpr uint32_t waveformDisp_display_height_default = 512;
     constexpr uint32_t waveformDisp_shader_workgroup_width_default = 1;
     constexpr uint32_t waveformDisp_shader_workgroup_height_default = 64;
 
-    constexpr uint32_t fftDisp_display_size_min = 256;
+    constexpr uint32_t fftDisp_display_size_min = 32;
     constexpr uint32_t fftDisp_display_size_max = 4096;
     constexpr uint32_t fftDisp_display_width_default = 1024;
     constexpr uint32_t fftDisp_display_height_default = 512;
     constexpr uint32_t fftDisp_shader_workgroup_width_default = 1;
     constexpr uint32_t fftDisp_shader_workgroup_height_default = 64;
 
+    constexpr float fftDisp_hold_decay_rate_default = 1.0f; // [DB / ms]
+    constexpr uint fftDisp_smoothing_rate_default = 5;
 
     enum DisplayMode {
         DisplayMode_lin,
@@ -152,6 +154,9 @@ namespace audio_analyzer {
         std::string m_audioStreamName;
         uint64_t m_sampleRate = 0;
 
+        float m_fftHoldDecayRate = fftDisp_hold_decay_rate_default;
+        uint m_fftSmoothingRate = fftDisp_smoothing_rate_default;
+
         uint m_waveformDispWidth = waveformDisp_display_width_default;
         uint m_waveformDispHeight = waveformDisp_display_height_default;
         uint m_fftDispWidth = fftDisp_display_width_default;
@@ -183,8 +188,14 @@ namespace audio_analyzer {
         rbuf::SharedRingBuffer<float> m_waterfallRingBufL;
         rbuf::SharedRingBuffer<float> m_waterfallRingBufR;
 
+        std::chrono::steady_clock::time_point m_fftHoldLastUpdate;
+        float* m_fftBufL = nullptr;
+        float* m_fftHoldBufL = nullptr;
+        float* m_fftBufR = nullptr;
+        float* m_fftHoldBufR = nullptr;
+
         float* m_waveformDisplayBuf = nullptr;
-        float* m_fftDisplayBuf = nullptr;
+        float* m_fftWorkBuf = nullptr;
         float* m_waterfallDisplayBuf = nullptr;
 
         std::shared_ptr<audio_analyzer_gfx::Shader> m_waveformShader = nullptr;
@@ -194,6 +205,7 @@ namespace audio_analyzer {
 
         std::shared_ptr<audio_analyzer_gfx::Shader> m_fftShader = nullptr;
         GLuint m_fftGpuBufId = 0;
+        GLuint m_fftHoldGpuBufId = 0;
         GLuint m_fftTexIdL = 0;
         GLuint m_fftTexIdR = 0;
 
@@ -204,6 +216,9 @@ namespace audio_analyzer {
 
         static void streamRegisteredHandler(std::string name, void* ctx);
         static void streamUnregisteredHandler(std::string name, void* ctx);
+
+        void processFftDispBufs();
+        void processFftDispBuf(rbuf::SharedRingBuffer<float>& ringBuf, float* fftBuf, float* fftHoldBuf, float* fftWorkBuf, uint size, std::chrono::steady_clock::time_point lastUpdate);
     };
 
     class Manager {

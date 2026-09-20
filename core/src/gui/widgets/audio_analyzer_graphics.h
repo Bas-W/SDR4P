@@ -8,7 +8,6 @@ namespace audio_analyzer_gfx {
     };
 
     struct ComputeShaderParams {
-        GLuint buffer;
         GLuint texture;
         GLuint shader;
         GLuint workGroupSize_x;
@@ -37,6 +36,6 @@ namespace audio_analyzer_gfx {
     void freeTexture2D(GLuint* texture);
     void freeGpuBuf(GLuint* buf);
 
-    void drawWaveForm(const float* data, size_t size, const ComputeShaderParams& params, const WaveformShaderInput& shaderInp);
-    void drawFft(const float* data, size_t size, const ComputeShaderParams& params, const fftShaderInput& shaderInp);
+    void drawWaveForm(const float* data, GLuint dataBuffer, size_t size, const ComputeShaderParams& params, const WaveformShaderInput& shaderInp);
+    void drawFft(const float* data, const float* holdData, GLuint dataBuffer, GLuint holdDataBuffer, size_t size, const ComputeShaderParams& params, const fftShaderInput& shaderInp);
 }

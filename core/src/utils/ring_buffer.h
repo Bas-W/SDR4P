@@ -58,13 +58,13 @@ namespace rbuf {
         }
 
         /// Read from ringbuffer to regular buffer;
-        void read(T* dest, uint32_t offset, uint32_t count) {
+        void read(T* dest, int32_t offset, uint32_t count) {
             ZoneScoped;
             std::shared_lock lck(m_mutex);
 
             if (m_size < 1) return;
 
-            uint32_t idxToRead = (m_hasWrapped ? m_writeIdx : 0) + offset % m_size;
+            uint32_t idxToRead = ((m_hasWrapped ? m_writeIdx : 0) + (offset >= 0 ? offset: m_size - abs(offset))) % m_size ;
             if (idxToRead + count <= m_size) {
                 std::memcpy(dest, m_buf.get() + idxToRead, count * sizeof(T));
             }
@@ -83,6 +83,18 @@ namespace rbuf {
             ZoneScoped;
             std::shared_lock lck(m_mutex);
             return m_size;
+        }
+
+        uint32_t getWriteIdx() {
+            ZoneScoped;
+            std::shared_lock lck(m_mutex);
+            return m_writeIdx;
+        }
+
+        bool hasWrapped() {
+            ZoneScoped;
+            std::shared_lock lck(m_mutex);
+            return m_hasWrapped;
         }
 
     private:

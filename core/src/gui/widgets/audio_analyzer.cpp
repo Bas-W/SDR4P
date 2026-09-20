@@ -226,8 +226,11 @@ namespace audio_analyzer {
         m_waveformTexIdR = audio_analyzer_gfx::initTexture2D();
 
         m_fftGpuBufId = audio_analyzer_gfx::initGpuBuf();
+        m_fftHoldGpuBufId = audio_analyzer_gfx::initGpuBuf();
         m_fftTexIdL = audio_analyzer_gfx::initTexture2D();
         m_fftTexIdR = audio_analyzer_gfx::initTexture2D();
+
+        m_fftHoldLastUpdate = std::chrono::steady_clock::now();
     }
 
     void Analyzer::initDisplayBuffers(size_t waveformBufSize, size_t waterfallBinCount) {
@@ -237,35 +240,44 @@ namespace audio_analyzer {
         m_waveformDisplayBufSize = waveformBufSize;
         m_waterfallBinCount = waterfallBinCount;
 
+        // waveform
+
         m_waveformRingBufL.init(m_waveformDisplayBufSize);
 
-        if (!m_mono) {
-            m_waveformRingBufR.init(m_waveformDisplayBufSize);
-        }
-        else {
-            m_waveformRingBufR.freeBuf();
-        }
+        m_waveformRingBufR.init(m_waveformDisplayBufSize);
 
         m_waterfallRingBufL.init(m_waterfallBinCount * m_fftSize / 2);
 
-        if (!m_mono) {
-            m_waterfallRingBufR.init(m_waterfallBinCount * m_fftSize / 2);
-        }
-        else {
-            m_waterfallRingBufR.freeBuf();
-        }
+        m_waterfallRingBufR.init(m_waterfallBinCount * m_fftSize / 2);
 
         if (m_waveformDisplayBuf) free(m_waveformDisplayBuf);
         m_waveformDisplayBuf = static_cast<float*>(calloc(m_waveformDisplayBufSize, sizeof(float)));
 
-        if (m_fftDisplayBuf) free(m_fftDisplayBuf);
-        m_fftDisplayBuf = static_cast<float*>(calloc((m_fftSize / 2), sizeof(float)));
+        // fft
+
+        int usableBins = m_fftSize / 2;
+
+        if (m_fftBufL) free(m_fftBufL);
+        m_fftBufL = static_cast<float*>(calloc(usableBins, sizeof(float)));
+
+        if (m_fftBufR) free(m_fftBufR);
+        m_fftBufR = static_cast<float*>(calloc(usableBins, sizeof(float)));
+
+        if (m_fftHoldBufL) free(m_fftHoldBufL);
+        m_fftHoldBufL = static_cast<float*>(calloc(usableBins, sizeof(float)));
+
+        if (m_fftHoldBufR) free(m_fftHoldBufR);
+        m_fftHoldBufR = static_cast<float*>(calloc(usableBins, sizeof(float)));
+
+        if (m_fftWorkBuf) free(m_fftWorkBuf);
+        m_fftWorkBuf = static_cast<float*>(calloc(usableBins, sizeof(float)));
 
         if (m_waterfallDisplayBuf) free(m_waterfallDisplayBuf);
-        m_waterfallDisplayBuf = static_cast<float*>(calloc(m_waterfallBinCount * m_fftSize / 2, sizeof(float)));
+        m_waterfallDisplayBuf = static_cast<float*>(calloc(m_waterfallBinCount * usableBins, sizeof(float)));
 
         audio_analyzer_gfx::setGpuBufParams(m_waveformGpuBufId, m_waveformDisplayBufSize * sizeof(float));
-        audio_analyzer_gfx::setGpuBufParams(m_fftGpuBufId, m_fftSize / 2 * sizeof(float));
+        audio_analyzer_gfx::setGpuBufParams(m_fftGpuBufId, usableBins * sizeof(float));
+        audio_analyzer_gfx::setGpuBufParams(m_fftHoldGpuBufId, usableBins * sizeof(float));
 
         setWaveformDispTexParams(m_waveformDispWidth, m_waveformDispHeight);
         setFftDispTexParams(m_fftDispWidth, m_fftDispHeight);
@@ -288,9 +300,29 @@ namespace audio_analyzer {
             m_waveformDisplayBuf = nullptr;
         }
 
-        if (m_fftDisplayBuf) {
-            free(m_fftDisplayBuf);
-            m_fftDisplayBuf = nullptr;
+        if (m_fftBufL) {
+            free(m_fftBufL);
+            m_fftBufL = nullptr;
+        }
+
+        if (m_fftBufR) {
+            free(m_fftBufR);
+            m_fftBufR = nullptr;
+        }
+
+        if (m_fftHoldBufL) {
+            free(m_fftHoldBufL);
+            m_fftHoldBufL = nullptr;
+        }
+
+        if (m_fftHoldBufR) {
+            free(m_fftHoldBufR);
+            m_fftHoldBufR = nullptr;
+        }
+
+        if (m_fftWorkBuf) {
+            free(m_fftWorkBuf);
+            m_fftWorkBuf = nullptr;
         }
 
         if (m_waterfallDisplayBuf) {
@@ -303,6 +335,7 @@ namespace audio_analyzer {
         audio_analyzer_gfx::freeTexture2D(&m_waveformTexIdR);
 
         audio_analyzer_gfx::freeGpuBuf(&m_fftGpuBufId);
+        audio_analyzer_gfx::freeGpuBuf(&m_fftHoldGpuBufId);
         audio_analyzer_gfx::freeTexture2D(&m_fftTexIdL);
         audio_analyzer_gfx::freeTexture2D(&m_fftTexIdR);
     }
@@ -376,16 +409,14 @@ namespace audio_analyzer {
             m_processorL->start();
         }
 
-        if (!m_mono) {
-            if (!m_processorR) {
-                m_processorR = std::make_unique<Processor>();
-                m_processorR->init(&m_outStreamR, m_sampleRate, 1, false, fftFreqBinSize_default, fftFreqRate_default, fftHandlerR, this);
-                m_processorR->start();
-            }
-            else {
-                m_processorR->setSampleRate(m_sampleRate);
-                m_processorR->start();
-            }
+        if (!m_processorR) {
+            m_processorR = std::make_unique<Processor>();
+            m_processorR->init(&m_outStreamR, m_sampleRate, 1, false, fftFreqBinSize_default, fftFreqRate_default, fftHandlerR, this);
+            m_processorR->start();
+        }
+        else {
+            m_processorR->setSampleRate(m_sampleRate);
+            m_processorR->start();
         }
 
         m_audioSink.setInput(m_audioStream);
@@ -407,7 +438,6 @@ namespace audio_analyzer {
     void Analyzer::setMono(bool mono) {
         std::lock_guard<std::mutex> lock(m_mutex);
         m_mono = mono;
-        setAudioStream(m_audioStreamName);
     }
 
     bool Analyzer::isMono() {
@@ -503,7 +533,6 @@ namespace audio_analyzer {
                                 m_waveformRingBufL.read(m_waveformDisplayBuf, 0, displayBufSize);
 
                                 audio_analyzer_gfx::ComputeShaderParams params{
-                                    m_waveformGpuBufId,
                                     m_waveformTexIdL,
                                     m_waveformShader->shader.m_shaderProgram,
                                     waveformDisp_shader_workgroup_width_default,
@@ -518,7 +547,7 @@ namespace audio_analyzer {
                                     0.5f
                                 };
 
-                                audio_analyzer_gfx::drawWaveForm(m_waveformDisplayBuf, m_waveformDisplayBufSize, params, input);
+                                audio_analyzer_gfx::drawWaveForm(m_waveformDisplayBuf, m_waveformGpuBufId, m_waveformDisplayBufSize, params, input);
                             }
                             ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_waveformTexIdL)), waveformDispSize);
                         }
@@ -528,7 +557,6 @@ namespace audio_analyzer {
                                     m_waveformRingBufR.read(m_waveformDisplayBuf, 0, displayBufSize);
 
                                     audio_analyzer_gfx::ComputeShaderParams params{
-                                        m_waveformGpuBufId,
                                         m_waveformTexIdR,
                                         m_waveformShader->shader.m_shaderProgram,
                                         waveformDisp_shader_workgroup_width_default,
@@ -543,7 +571,7 @@ namespace audio_analyzer {
                                         0.5f
                                     };
 
-                                    audio_analyzer_gfx::drawWaveForm(m_waveformDisplayBuf, m_waveformDisplayBufSize, params, input);
+                                    audio_analyzer_gfx::drawWaveForm(m_waveformDisplayBuf, m_waveformGpuBufId, m_waveformDisplayBufSize, params, input);
                                 }
                                 ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_waveformTexIdR)), waveformDispSize);
                             }
@@ -597,15 +625,17 @@ namespace audio_analyzer {
                     if (renderMode == RenderMode_Shader) {
                         ZoneScopedN("draw_analyzer_disp_fftPlots_shader");
 
+                        processFftDispBufs();
+
                         ImVec2 spaceAvail = ImGui::GetContentRegionAvail();
                         ImVec2 fftDispSize;
 
-                        fftDispSize.x = floor(spaceAvail.x);
+                        fftDispSize.y = floor(spaceAvail.y - ImGui::GetStyle().ItemSpacing.y);
                         if (isMono) {
-                            fftDispSize.y = floor(spaceAvail.y - ImGui::GetStyle().ItemSpacing.y);
+                            fftDispSize.x = floor(spaceAvail.x);
                         }
                         else {
-                            fftDispSize.y = floor(spaceAvail.y / 2.0f - ImGui::GetStyle().ItemSpacing.y);
+                            fftDispSize.x = floor((spaceAvail.x - ImGui::GetStyle().ItemSpacing.x) / 2.0f );
                         }
 
                         uint newFftDispWidth = floor(fftDispSize.x);
@@ -619,10 +649,7 @@ namespace audio_analyzer {
 
                         if (m_fftGpuBufId && m_fftTexIdL && m_fftShader) {
                             if (m_fftShader && m_fftShader->shader.m_shaderProgram) {
-                                m_processorL->readLatestFft(m_fftDisplayBuf, usefulBins);
-
                                 audio_analyzer_gfx::ComputeShaderParams params{
-                                    m_fftGpuBufId,
                                     m_fftTexIdL,
                                     m_fftShader->shader.m_shaderProgram,
                                     fftDisp_shader_workgroup_width_default,
@@ -636,17 +663,14 @@ namespace audio_analyzer {
                                     0.0f
                                 };
 
-                                audio_analyzer_gfx::drawFft(m_fftDisplayBuf, usefulBins, params, input);
+                                audio_analyzer_gfx::drawFft(m_fftBufL, m_fftHoldBufL, m_fftGpuBufId, m_fftHoldGpuBufId, usefulBins, params, input);
                             }
                             ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdL)), fftDispSize);
                         }
                         if (!isMono) {
                             if (m_fftGpuBufId && m_fftTexIdR && m_fftShader) {
                                 if (m_fftShader && m_fftShader->shader.m_shaderProgram) {
-                                    m_processorR->readLatestFft(m_fftDisplayBuf, usefulBins);
-
                                     audio_analyzer_gfx::ComputeShaderParams params{
-                                        m_fftGpuBufId,
                                         m_fftTexIdR,
                                         m_fftShader->shader.m_shaderProgram,
                                         fftDisp_shader_workgroup_width_default,
@@ -660,8 +684,9 @@ namespace audio_analyzer {
                                         0.0f
                                     };
 
-                                    audio_analyzer_gfx::drawFft(m_fftDisplayBuf, usefulBins, params, input);
+                                    audio_analyzer_gfx::drawFft(m_fftBufR, m_fftHoldBufR, m_fftGpuBufId, m_fftHoldGpuBufId, usefulBins, params, input);
                                 }
+                                ImGui::SameLine();
                                 ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdR)), fftDispSize);
                             }
                         }
@@ -673,10 +698,10 @@ namespace audio_analyzer {
                                                   ImPlotSubplotFlags_ColMajor | ImPlotSubplotFlags_LinkAllX | ImPlotSubplotFlags_NoLegend, ratiosSpec)) {
                             ZoneScopedN("draw_analyzer_disp_fftPlots");
 
-                            if (m_fftDisplayBuf && m_processorL) {
+                            if (m_fftBufL && m_processorL) {
                                 if (ImPlot::BeginPlot("##analyzer_plot_fft_l", ImVec2(-1.0f, -1.0f))) {
                                     ZoneScopedN("draw_analyzer_disp_fftPlot_0");
-                                    m_processorL->readLatestFft(m_fftDisplayBuf, usefulBins);
+                                    m_processorL->readLatestFft(m_fftBufL, usefulBins);
 
                                     ImPlot::SetupAxis(ImAxis_X1, "Hz", ImPlotAxisFlags_NoLabel | ImPlotAxisFlags_NoTickLabels | ImPlotAxisFlags_NoTickMarks);
                                     ImPlot::SetupAxis(ImAxis_Y1, "dB");
@@ -692,9 +717,9 @@ namespace audio_analyzer {
                                         ImPlot::SetupAxisLimits(ImAxis_X1, fftBinHz, sampleRate / 2.0, ImPlotCond_Always);
                                     }
 
-                                    ImPlot::PlotLine("##analyzer_plot_fft_l", m_fftDisplayBuf + 1, usefulBins - 1, fftBinHz);
+                                    ImPlot::PlotLine("##analyzer_plot_fft_l", m_fftBufL + 1, usefulBins - 1, fftBinHz);
                                     ImPlot::PlotStems("##analyzer_plot_fft_l",
-                                                      m_fftDisplayBuf + 1, usefulBins - 1, -120, fftBinHz, 0, ImPlotStemsFlags_None);
+                                                      m_fftBufL + 1, usefulBins - 1, -120, fftBinHz, 0, ImPlotStemsFlags_None);
 
                                     ImPlot::EndPlot();
                                 }
@@ -741,10 +766,10 @@ namespace audio_analyzer {
                             }
 
                             if (!isMono) {
-                                if (m_fftDisplayBuf && m_processorR) {
+                                if (m_fftBufR && m_processorR) {
                                     if (ImPlot::BeginPlot("##analyzer_plot_fft_r", ImVec2(-1.0f, -1.0f))) {
                                         ZoneScopedN("draw_analyzer_disp_fftPlot_1");
-                                        m_processorR->readLatestFft(m_fftDisplayBuf, usefulBins);
+                                        m_processorR->readLatestFft(m_fftBufR, usefulBins);
 
                                         ImPlot::SetupAxis(ImAxis_X1, "Hz", ImPlotAxisFlags_NoLabel | ImPlotAxisFlags_NoTickLabels | ImPlotAxisFlags_NoTickMarks);
                                         ImPlot::SetupAxis(ImAxis_Y1, "dB");
@@ -760,9 +785,9 @@ namespace audio_analyzer {
                                             ImPlot::SetupAxisLimits(ImAxis_X1, fftBinHz, sampleRate / 2.0, ImPlotCond_Always);
                                         }
 
-                                        ImPlot::PlotLine("##analyzer_plot_fft_r", m_fftDisplayBuf + 1, usefulBins - 1, fftBinHz);
+                                        ImPlot::PlotLine("##analyzer_plot_fft_r", m_fftBufR + 1, usefulBins - 1, fftBinHz);
                                         ImPlot::PlotStems("##analyzer_plot_fft_r",
-                                                          m_fftDisplayBuf + 1, usefulBins - 1, -120, fftBinHz, 0, ImPlotStemsFlags_None);
+                                                          m_fftBufR + 1, usefulBins - 1, -120, fftBinHz, 0, ImPlotStemsFlags_None);
 
                                         ImPlot::EndPlot();
                                     }
@@ -821,6 +846,7 @@ namespace audio_analyzer {
         ImGui::EndChild();
     }
 
+    // @TODO: add real mono channel
     void Analyzer::audioHandler(dsp::stereo_t* data, int count, void* ctx) {
         ZoneScoped;
         Analyzer* _this = static_cast<Analyzer*>(ctx);
@@ -829,54 +855,28 @@ namespace audio_analyzer {
 
         size_t tempBufSize = std::min(_this->m_waveformDisplayBufSize, static_cast<size_t>(count));
 
-        if (_this->m_mono) {
-            dsp::complex_t* out = _this->m_outStreamL.writeBuf;
-            float* temp = static_cast<float*>(malloc(tempBufSize * sizeof(float)));
+        dsp::complex_t* outL = _this->m_outStreamL.writeBuf;
+        dsp::complex_t* outR = _this->m_outStreamR.writeBuf;
+        float* tempL = static_cast<float*>(calloc(tempBufSize, sizeof(float)));
+        float* tempR = static_cast<float*>(calloc(tempBufSize, sizeof(float)));
 
-            for (int i = 0; i < count; i++) {
-                float re = (data[i].l + data[i].r) / 2.0f;
-                out[i] = dsp::complex_t{ re, 0.0f };
-                if (i < tempBufSize) {
-                    temp[i] = re;
-                }
+        for (int i = 0; i < count; i++) {
+            outL[i] = dsp::complex_t{ data[i].l, 0.0f };
+            outR[i] = dsp::complex_t{ data[i].r, 0.0f };
+            if (i < tempBufSize) {
+                tempL[i] = data[i].l;
+                tempR[i] = data[i].r;
             }
-
-            _this->m_waveformRingBufL.push(temp, tempBufSize);
-
-            free(temp);
-
-            if (!_this->m_outStreamL.swap(count)) flog::error("audio_analyzer failed to write data to outStreamL");
-
-            return;
-        }
-        else {
-            dsp::complex_t* outL = _this->m_outStreamL.writeBuf;
-            dsp::complex_t* outR = _this->m_outStreamR.writeBuf;
-            float* tempL = static_cast<float*>(malloc(tempBufSize * sizeof(float)));
-            float* tempR = static_cast<float*>(malloc(tempBufSize * sizeof(float)));
-
-            for (int i = 0; i < count; i++) {
-                outL[i] = dsp::complex_t{ data[i].l, 0.0f };
-                outR[i] = dsp::complex_t{ data[i].r, 0.0f };
-                if (i < tempBufSize) {
-                    tempL[i] = data[i].l;
-                    tempR[i] = data[i].r;
-                }
-            }
-
-            _this->m_waveformRingBufL.push(tempL, tempBufSize);
-            _this->m_waveformRingBufR.push(tempR, tempBufSize);
-
-            free(tempL);
-            free(tempR);
-
-            if (!_this->m_outStreamL.swap(count)) flog::error("audio_analyzer failed to write data to outStreamL");
-            if (!_this->m_outStreamR.swap(count)) flog::error("audio_analyzer failed to write data to outStreamL");
-
-            return;
         }
 
-        flog::error("audio_analyzer failed; processors are nullptr");
+        _this->m_waveformRingBufL.push(tempL, tempBufSize);
+        _this->m_waveformRingBufR.push(tempR, tempBufSize);
+
+        free(tempL);
+        free(tempR);
+
+        if (!_this->m_outStreamL.swap(count)) flog::error("audio_analyzer failed to write data to outStreamL");
+        if (!_this->m_outStreamR.swap(count)) flog::error("audio_analyzer failed to write data to outStreamL");
     }
 
     void Analyzer::fftHandlerL(float* data, int count, void* ctx) {
@@ -917,6 +917,54 @@ namespace audio_analyzer {
         }
         else {
             _this->m_audioStreamId = _this->m_audioStreams.keyId(_this->m_audioStreamName);
+        }
+    }
+
+    void Analyzer::processFftDispBufs() {
+        ZoneScoped;
+
+        uint usableBins = m_fftSize / 2;
+        if (m_fftBufL && m_fftHoldBufL && m_fftWorkBuf && usableBins > 0) {
+            processFftDispBuf(m_waterfallRingBufL, m_fftBufL, m_fftHoldBufL, m_fftWorkBuf, usableBins, m_fftHoldLastUpdate);
+        }
+        if ((!m_mono) && m_fftBufR && m_fftHoldBufR && m_fftWorkBuf && usableBins > 0) {
+            processFftDispBuf(m_waterfallRingBufR, m_fftBufR, m_fftHoldBufR, m_fftWorkBuf, usableBins, m_fftHoldLastUpdate);
+        }
+        m_fftHoldLastUpdate = std::chrono::steady_clock::now();
+    }
+
+    // @TODO: SIMD?
+    void Analyzer::processFftDispBuf(rbuf::SharedRingBuffer<float>& ringBuf, float* fftBuf, float* fftHoldBuf, float* fftWorkBuf, uint size, std::chrono::steady_clock::time_point lastUpdate) {
+        ZoneScoped;
+
+        if (!(fftBuf && fftHoldBuf && fftWorkBuf && size)) return;
+
+        std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
+        float timeDiff = std::chrono::duration<float>(currentTime - lastUpdate).count() * 1000.0f;
+
+        uint offset = (ringBuf.hasWrapped() ? 0 : ringBuf.getWriteIdx()) - 1;
+
+        ringBuf.read(fftBuf, (int)offset - (int)size, size);
+        if (m_fftSmoothingRate) {
+            for (uint i = 1; i < m_fftSmoothingRate; i++) {
+                ringBuf.read(fftWorkBuf, (int)offset - (int)(size * i), size);
+                for (uint j = 0; j < size; j++) {
+                    fftBuf[j] = fftBuf[j] + fftWorkBuf[j];
+                }
+            }
+            for (uint i = 0; i < size; i++) {
+                fftBuf[i] = fftBuf[i] / m_fftSmoothingRate;
+            }
+        }
+        if (m_fftHoldDecayRate > 0.0f) {
+            for (uint i = 0; i < size; i++) {
+                if (fftBuf[i] >= fftHoldBuf[i]) {
+                    fftHoldBuf[i] = fftBuf[i];
+                }
+                else {
+                    fftHoldBuf[i] -= timeDiff * m_fftHoldDecayRate;
+                }
+            }
         }
     }
 
