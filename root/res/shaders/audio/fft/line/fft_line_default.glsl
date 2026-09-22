@@ -27,7 +27,8 @@ void main() {
     }
 
     vec4 backgroundColor = vec4(0.1, 0.1, 0.1, 1.0);
-    vec4 lineColor = vec4(0.1, 0.3, 0.8, 1.0);
+    vec4 lineColor = vec4(0.3, 0.4, 0.8, 1.0);
+    vec4 holdColor = vec4(0.8, 0.8, 0.8, 1.0);
     vec4 color = backgroundColor;
 
     if (sampleCount <= 0 || maxVal <= minVal) {
@@ -50,6 +51,9 @@ void main() {
         float binMin = samples[startSample];
         float binMax = samples[startSample];
 
+        float holdBinMin = holdSamples[startSample];
+        float holdBinMax = holdSamples[startSample];
+
         float tempVal = 0.0;
 
         for (int i = startSample; i < endSample; i++) {
@@ -60,6 +64,13 @@ void main() {
             if (tempVal > binMax){
                 binMax = tempVal;
             }
+            tempVal = holdSamples[i];
+            if (tempVal < holdBinMin){
+                holdBinMin = tempVal;
+            }
+            if (tempVal > holdBinMax){
+                holdBinMax = tempVal;
+            }
         }
 
         float normalizedMin = (binMin - minVal) / valueRange;
@@ -67,7 +78,14 @@ void main() {
         float yMin = (1.0 - normalizedMin) * float(size.y - 1);
         float yMax = (1.0 - normalizedMax) * float(size.y - 1);
 
-        if (float(pixel.y) >= yMax && float(pixel.y) <= yMin) {
+        float holdNormalizedMin = (holdBinMin - minVal) / valueRange;
+        float holdNormalizedMax = (holdBinMax - minVal) / valueRange;
+        float holdYMin = (1.0 - holdNormalizedMin) * float(size.y - 1);
+        float holdYMax = (1.0 - holdNormalizedMax) * float(size.y - 1);
+
+        if (pixel.y >= int(round(holdYMax)) && pixel.y <= int(round(holdYMin))){
+            color = holdColor;
+        } else if (pixel.y >= int(round(yMax)) && pixel.y <= int(round(yMin))) {
             color = lineColor;
         }
 
@@ -79,14 +97,27 @@ void main() {
         float valLo = samples[sampleLo];
         float valHi = samples[sampleHi];
 
+        float holdValLo = holdSamples[sampleLo];
+        float holdValHi = holdSamples[sampleHi];
+
         vec2 pxLo = vec2(float(sampleLo) / float(sampleCount) * float(size.x), (1.0f - (valLo - minVal) / valueRange) * float(size.y - 1));
         vec2 pxHi = vec2(float(sampleHi) / float(sampleCount) * float(size.x), (1.0f - (valHi - minVal) / valueRange) * float(size.y - 1));
+
+        vec2 holdPxLo = vec2(float(sampleLo) / float(sampleCount) * float(size.x), (1.0f - (holdValLo - minVal) / valueRange) * float(size.y - 1));
+        vec2 holdPxHi = vec2(float(sampleHi) / float(sampleCount) * float(size.x), (1.0f - (holdValHi - minVal) / valueRange) * float(size.y - 1));
 
         float dist = abs((pxHi.y - pxLo.y) * float(pixel.x) - (pxHi.x - pxLo.x) * float(pixel.y) + pxHi.x * pxLo.y - pxHi.y * pxLo.x) /
         sqrt((pxHi.y - pxLo.y) * (pxHi.y - pxLo.y) + (pxHi.x - pxLo.x) * (pxHi.x - pxLo.x));
 
-        if (dist <= 0.6f){
-            color = lineColor;
+        float holdDist = abs((holdPxHi.y - holdPxLo.y) * float(pixel.x) - (holdPxHi.x - holdPxLo.x) * float(pixel.y) + holdPxHi.x * holdPxLo.y - holdPxHi.y * holdPxLo.x) /
+        sqrt((holdPxHi.y - holdPxLo.y) * (holdPxHi.y - holdPxLo.y) + (holdPxHi.x - holdPxLo.x) * (holdPxHi.x - holdPxLo.x));
+
+        if (min(dist, holdDist) <= 0.5f){
+            if (dist < holdDist) {
+                color = lineColor;
+            } else {
+                color = holdColor;
+            }
         }
     }
 

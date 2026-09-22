@@ -22,7 +22,7 @@ void main() {
     }
 
     vec4 backgroundColor = vec4(0.1, 0.1, 0.1, 1.0);
-    vec4 waveformColor = vec4(0.1, 0.3, 0.8, 1.0);
+    vec4 waveformColor = vec4(0.3, 0.4, 0.8, 1.0);
 
     if (sampleCount <= 0 || maxVal <= minVal) {
         imageStore(outputTexture, pixel, backgroundColor);

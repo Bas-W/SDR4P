@@ -537,13 +537,13 @@ namespace audio_analyzer {
                                     m_waveformShader->shader.m_shaderProgram,
                                     waveformDisp_shader_workgroup_width_default,
                                     waveformDisp_shader_workgroup_height_default,
-                                    waveformDisp_display_width_default,
-                                    waveformDisp_display_height_default
+                                    m_waveformDispWidth,
+                                    m_waveformDispHeight
                                 };
 
                                 audio_analyzer_gfx::WaveformShaderInput input{
-                                    -1.5f,
-                                    1.5f,
+                                    -1.0f,
+                                    1.0f,
                                     0.5f
                                 };
 
@@ -561,13 +561,13 @@ namespace audio_analyzer {
                                         m_waveformShader->shader.m_shaderProgram,
                                         waveformDisp_shader_workgroup_width_default,
                                         waveformDisp_shader_workgroup_height_default,
-                                        waveformDisp_display_width_default,
-                                        waveformDisp_display_height_default
+                                        m_waveformDispWidth,
+                                        m_waveformDispHeight
                                     };
 
                                     audio_analyzer_gfx::WaveformShaderInput input{
-                                        -1.5f,
-                                        1.5f,
+                                        -1.0f,
+                                        1.0f,
                                         0.5f
                                     };
 
@@ -654,8 +654,8 @@ namespace audio_analyzer {
                                     m_fftShader->shader.m_shaderProgram,
                                     fftDisp_shader_workgroup_width_default,
                                     fftDisp_shader_workgroup_height_default,
-                                    fftDisp_display_width_default,
-                                    fftDisp_display_height_default
+                                    m_fftDispWidth,
+                                    m_fftDispHeight
                                 };
 
                                 audio_analyzer_gfx::fftShaderInput input{
@@ -675,8 +675,8 @@ namespace audio_analyzer {
                                         m_fftShader->shader.m_shaderProgram,
                                         fftDisp_shader_workgroup_width_default,
                                         fftDisp_shader_workgroup_height_default,
-                                        fftDisp_display_width_default,
-                                        fftDisp_display_height_default
+                                        m_fftDispWidth,
+                                        m_fftDispHeight
                                     };
 
                                     audio_analyzer_gfx::fftShaderInput input{
@@ -940,7 +940,7 @@ namespace audio_analyzer {
         if (!(fftBuf && fftHoldBuf && fftWorkBuf && size)) return;
 
         std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
-        float timeDiff = std::chrono::duration<float>(currentTime - lastUpdate).count() * 1000.0f;
+        int32_t timeDiff = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::duration<float>(currentTime - lastUpdate)).count();
 
         uint offset = (ringBuf.hasWrapped() ? 0 : ringBuf.getWriteIdx()) - 1;
 
@@ -962,7 +962,7 @@ namespace audio_analyzer {
                     fftHoldBuf[i] = fftBuf[i];
                 }
                 else {
-                    fftHoldBuf[i] -= timeDiff * m_fftHoldDecayRate;
+                    fftHoldBuf[i] -= (double)timeDiff * m_fftHoldDecayRate;
                 }
             }
         }

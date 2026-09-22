@@ -19,10 +19,8 @@
 
 namespace audio_analyzer {
     constexpr uint32_t fftFreqBinSize_default = 2048;
-    constexpr uint32_t fftFreqRate_default = 15;
+    constexpr uint32_t fftFreqRate_default = 25;
     constexpr uint32_t fftWaterfallBinCount_default = 256;
-
-    constexpr const char* waveformDisp_shader_name_default = "waveform";
 
     constexpr uint waveformDisp_display_size_min = 32;
     constexpr uint waveformDisp_display_size_max = 4096;
@@ -38,7 +36,7 @@ namespace audio_analyzer {
     constexpr uint32_t fftDisp_shader_workgroup_width_default = 1;
     constexpr uint32_t fftDisp_shader_workgroup_height_default = 64;
 
-    constexpr float fftDisp_hold_decay_rate_default = 1.0f; // [DB / ms]
+    constexpr float fftDisp_hold_decay_rate_default = 0.05f; // [DB / ms]
     constexpr uint fftDisp_smoothing_rate_default = 5;
 
     enum DisplayMode {
