@@ -230,6 +230,10 @@ namespace audio_analyzer {
         m_fftTexIdL = audio_analyzer_gfx::initTexture2D();
         m_fftTexIdR = audio_analyzer_gfx::initTexture2D();
 
+        m_wfGpuBufId = audio_analyzer_gfx::initGpuBuf();
+        m_wfTexIdL = audio_analyzer_gfx::initTexture2D();
+        m_wfTexIdR = audio_analyzer_gfx::initTexture2D();
+
         m_fftHoldLastUpdateL = std::chrono::steady_clock::now();
         m_fftHoldLastUpdateR = std::chrono::steady_clock::now();
     }
@@ -287,9 +291,11 @@ namespace audio_analyzer {
         audio_analyzer_gfx::setGpuBufParams(m_waveformGpuBufId, m_waveformDisplayBufSize * sizeof(float));
         audio_analyzer_gfx::setGpuBufParams(m_fftGpuBufId, usableBins * sizeof(float));
         audio_analyzer_gfx::setGpuBufParams(m_fftHoldGpuBufId, usableBins * sizeof(float));
+        audio_analyzer_gfx::setGpuBufParams(m_wfGpuBufId, m_waterfallBinCount * usableBins * sizeof(float));
 
         setWaveformDispTexParams(m_waveformDispWidth, m_waveformDispHeight);
         setFftDispTexParams(m_fftDispWidth, m_fftDispHeight);
+        setWfDispTexParams(m_wfDispWidth, m_wfDispHeight);
     }
 
     void Analyzer::freeDisplayBuffers() {
@@ -359,6 +365,10 @@ namespace audio_analyzer {
         audio_analyzer_gfx::freeGpuBuf(&m_fftHoldGpuBufId);
         audio_analyzer_gfx::freeTexture2D(&m_fftTexIdL);
         audio_analyzer_gfx::freeTexture2D(&m_fftTexIdR);
+
+        audio_analyzer_gfx::freeGpuBuf(&m_wfGpuBufId);
+        audio_analyzer_gfx::freeTexture2D(&m_wfTexIdL);
+        audio_analyzer_gfx::freeTexture2D(&m_wfTexIdR);
     }
 
     // @TODO: temporary hack, implement proper system
@@ -371,6 +381,9 @@ namespace audio_analyzer {
             if (m_computeShaders->at(i)->name == "fft_line_default") {
                 m_fftShader = m_computeShaders->at(i);
             }
+            if (m_computeShaders->at(i)->name == "waterfall_default") {
+                m_wfShader = m_computeShaders->at(i);
+            }
         }
     }
 
@@ -382,6 +395,11 @@ namespace audio_analyzer {
     void Analyzer::setFftDispTexParams(uint width, uint height) {
         audio_analyzer_gfx::setTexture2DParams(m_fftTexIdL, width, height);
         audio_analyzer_gfx::setTexture2DParams(m_fftTexIdR, width, height);
+    }
+
+    void Analyzer::setWfDispTexParams(uint width, uint height) {
+        audio_analyzer_gfx::setTexture2DParams(m_wfTexIdL, width, height);
+        audio_analyzer_gfx::setTexture2DParams(m_wfTexIdR, width, height);
     }
 
     void Analyzer::start() {
@@ -650,17 +668,23 @@ namespace audio_analyzer {
 
                         ImVec2 spaceAvail = ImGui::GetContentRegionAvail();
                         ImVec2 fftDispSize;
+                        ImVec2 wfDispSize;
 
-                        fftDispSize.y = floor(spaceAvail.y - ImGui::GetStyle().ItemSpacing.y);
+                        fftDispSize.y = floor(spaceAvail.y / 3.0f - ImGui::GetStyle().ItemSpacing.y * 1.5f);
+                        wfDispSize.y = floor(spaceAvail.y - fftDispSize.y - ImGui::GetStyle().ItemSpacing.y * 1.5f);
                         if (isMono) {
                             fftDispSize.x = floor(spaceAvail.x);
+                            wfDispSize.x = floor(spaceAvail.x);
                         }
                         else {
-                            fftDispSize.x = floor((spaceAvail.x - ImGui::GetStyle().ItemSpacing.x) / 2.0f );
+                            fftDispSize.x = floor((spaceAvail.x - ImGui::GetStyle().ItemSpacing.x) / 2.0f);
+                            wfDispSize.x = floor((spaceAvail.x - ImGui::GetStyle().ItemSpacing.x) / 2.0f);
                         }
 
                         uint newFftDispWidth = floor(fftDispSize.x);
                         uint newFftDispHeight = floor(fftDispSize.y);
+                        uint newWfDispWidth = floor(wfDispSize.x);
+                        uint newWfDispHeight = floor(wfDispSize.y);
 
                         if (m_fftDispWidth != newFftDispWidth || m_fftDispHeight != newFftDispHeight) {
                             m_fftDispWidth = std::clamp(newFftDispWidth, fftDisp_display_size_min, fftDisp_display_size_max);
@@ -668,9 +692,15 @@ namespace audio_analyzer {
                             setFftDispTexParams(m_fftDispWidth, m_fftDispHeight);
                         }
 
-                        std::shared_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
+                        if (m_wfDispWidth != newWfDispWidth || m_wfDispHeight != newWfDispHeight) {
+                            m_wfDispWidth = std::clamp(newWfDispWidth, wfDisp_display_size_min, wfDisp_display_size_max);
+                            m_wfDispHeight = std::clamp(newWfDispHeight, wfDisp_display_size_min, wfDisp_display_size_max);
+                            setWfDispTexParams(m_wfDispWidth, m_wfDispHeight);
+                        }
 
+                        // Draw FFT
                         if (m_fftGpuBufId && m_fftTexIdL && m_fftShader) {
+                            std::shared_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
                             if (m_fftShader && m_fftShader->shader.m_shaderProgram) {
                                 audio_analyzer_gfx::ComputeShaderParams params{
                                     m_fftTexIdL,
@@ -691,8 +721,8 @@ namespace audio_analyzer {
                             ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdL)), fftDispSize);
                         }
                         if (!isMono) {
-                            std::shared_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
                             if (m_fftGpuBufId && m_fftTexIdR && m_fftShader) {
+                                std::shared_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
                                 if (m_fftShader && m_fftShader->shader.m_shaderProgram) {
                                     audio_analyzer_gfx::ComputeShaderParams params{
                                         m_fftTexIdR,
@@ -712,6 +742,53 @@ namespace audio_analyzer {
                                 }
                                 ImGui::SameLine();
                                 ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdR)), fftDispSize);
+                            }
+                        }
+
+                        // Draw waterfall
+                        if (m_wfGpuBufId && m_wfTexIdL && m_wfShader) {
+                            if (m_wfShader && m_wfShader->shader.m_shaderProgram) {
+                                m_waterfallRingBufL.read(m_waterfallDisplayBuf, 0, waterfallFreqBinCount * usefulBins);
+                                audio_analyzer_gfx::ComputeShaderParams params{
+                                    m_wfTexIdL,
+                                    m_wfShader->shader.m_shaderProgram,
+                                    wfDisp_shader_workgroup_width_default,
+                                    wfDisp_shader_workgroup_height_default,
+                                    m_wfDispWidth,
+                                    m_wfDispHeight
+                                };
+
+                                audio_analyzer_gfx::wfShaderInput input{
+                                    -120.0f,
+                                    0.0f
+                                };
+
+                                audio_analyzer_gfx::drawWf(m_waterfallDisplayBuf, m_wfGpuBufId, waterfallFreqBinCount * usefulBins, usefulBins, params, input);
+                            }
+                            ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_wfTexIdL)), wfDispSize);
+                        }
+                        if (!isMono) {
+                            if (m_wfGpuBufId && m_wfTexIdR && m_wfShader) {
+                                if (m_wfShader && m_wfShader->shader.m_shaderProgram) {
+                                    m_waterfallRingBufR.read(m_waterfallDisplayBuf, 0, waterfallFreqBinCount * usefulBins);
+                                    audio_analyzer_gfx::ComputeShaderParams params{
+                                        m_wfTexIdR,
+                                        m_wfShader->shader.m_shaderProgram,
+                                        wfDisp_shader_workgroup_width_default,
+                                        wfDisp_shader_workgroup_height_default,
+                                        m_wfDispWidth,
+                                        m_wfDispHeight
+                                    };
+
+                                    audio_analyzer_gfx::wfShaderInput input{
+                                        -120.0f,
+                                        0.0f
+                                    };
+
+                                    audio_analyzer_gfx::drawWf(m_waterfallDisplayBuf, m_wfGpuBufId, waterfallFreqBinCount * usefulBins, usefulBins, params, input);
+                                }
+                                ImGui::SameLine();
+                                ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_wfTexIdR)), wfDispSize);
                             }
                         }
                     }
@@ -1070,6 +1147,29 @@ namespace audio_analyzer {
         }
         else {
             flog::error("Failed to load fft shader, invalid path");
+        }
+
+        shaderPath = resDir + "/shaders/audio/waterfall/waterfall_default.glsl";
+        if (std::filesystem::is_regular_file(shaderPath)) {
+            flog::info("Loading shader file: \"{}\"", shaderPath);
+            std::FILE* file = fopen(shaderPath.c_str(), "r");
+            if (!file) {
+                flog::error("Failed to load shader file");
+            }
+            else {
+                std::shared_ptr<audio_analyzer_gfx::Shader> wfShader = std::make_shared<audio_analyzer_gfx::Shader>();
+                wfShader->name = "waterfall_default";
+                if (!wfShader->shader.load(file)) {
+                    flog::error("Failed to load waterfall shader");
+                }
+                else {
+                    m_computeShaders->push_back(wfShader);
+                }
+                fclose(file);
+            }
+        }
+        else {
+            flog::error("Failed to load waterfall shader, invalid path");
         }
     }
 

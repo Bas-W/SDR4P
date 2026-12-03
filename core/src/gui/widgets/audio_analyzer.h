@@ -34,9 +34,16 @@ namespace audio_analyzer {
     constexpr uint32_t fftDisp_display_size_min = 32;
     constexpr uint32_t fftDisp_display_size_max = 4096;
     constexpr uint32_t fftDisp_display_width_default = 1024;
-    constexpr uint32_t fftDisp_display_height_default = 512;
+    constexpr uint32_t fftDisp_display_height_default = 256;
     constexpr uint32_t fftDisp_shader_workgroup_width_default = 1;
     constexpr uint32_t fftDisp_shader_workgroup_height_default = 64;
+
+    constexpr uint32_t wfDisp_display_size_min = 32;
+    constexpr uint32_t wfDisp_display_size_max = 4096;
+    constexpr uint32_t wfDisp_display_width_default = 1024;
+    constexpr uint32_t wfDisp_display_height_default = 256;
+    constexpr uint32_t wfDisp_shader_workgroup_width_default = 1;
+    constexpr uint32_t wfDisp_shader_workgroup_height_default = 64;
 
     constexpr float fftDisp_val_min_default = -120.0f;
     constexpr float fftDisp_val_max_default = 0.0f;
@@ -133,6 +140,7 @@ namespace audio_analyzer {
         void initShaders(std::shared_ptr<std::vector<std::shared_ptr<audio_analyzer_gfx::Shader>>> computeShaders);
         void setWaveformDispTexParams(uint width, uint height);
         void setFftDispTexParams(uint width, uint height);
+        void setWfDispTexParams(uint width, uint height);
 
         void start();
         void stop();
@@ -169,11 +177,15 @@ namespace audio_analyzer {
         uint m_waveformDispHeight = waveformDisp_display_height_default;
         uint m_fftDispWidth = fftDisp_display_width_default;
         uint m_fftDispHeight = fftDisp_display_height_default;
+        uint m_wfDispWidth = wfDisp_display_width_default;
+        uint m_wfDispHeight = wfDisp_display_height_default;
 
         uint m_waveformWorkGroupWidth = waveformDisp_shader_workgroup_width_default;
         uint m_waveformWorkGroupHeight = waveformDisp_shader_workgroup_height_default;
         uint m_fftWorkGroupWidth = fftDisp_shader_workgroup_width_default;
         uint m_fftWorkGroupHeight = fftDisp_shader_workgroup_height_default;
+        uint m_wfWorkGroupWidth = wfDisp_shader_workgroup_width_default;
+        uint m_wfWorkGroupHeight = wfDisp_shader_workgroup_height_default;
 
         int m_fftSize = fftFreqBinSize_default;
         size_t m_waterfallBinCount = fftWaterfallBinCount_default;
@@ -224,6 +236,11 @@ namespace audio_analyzer {
         GLuint m_fftHoldGpuBufId = 0;
         GLuint m_fftTexIdL = 0;
         GLuint m_fftTexIdR = 0;
+
+        std::shared_ptr<audio_analyzer_gfx::Shader> m_wfShader = nullptr;
+        GLuint m_wfGpuBufId = 0;
+        GLuint m_wfTexIdL = 0;
+        GLuint m_wfTexIdR = 0;
 
         static void audioHandler(dsp::stereo_t* data, int count, void* ctx);
 

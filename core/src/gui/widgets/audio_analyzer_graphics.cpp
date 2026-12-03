@@ -184,4 +184,55 @@ namespace audio_analyzer_gfx {
         glDispatchCompute(groupsX, groupsY, groupsZ);
         glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     }
+
+    /** Renders audio waterfall
+     *
+     * Renders a frequency domain waterfall display based on the provided sample data, using a shader.
+     *
+     * @param data Pointer to the sample data
+     * @param dataBuffer ID of the OpenGL buffer for the sample data
+     * @param size Size of sample data buffer (# of samples)
+     * @param rowSize # of samples per waterfall row (should equal fft binsize)
+     * @param params Parameters for shader handling
+     * @param shaderInp Input (settings) to pass to the shader
+     */
+
+    void drawWf(const float* data, GLuint dataBuffer, size_t size, size_t rowSize, const ComputeShaderParams& params, const wfShaderInput& shaderInp) {
+        ZoneScoped;
+
+        if (!data || !dataBuffer || !size || !params.texture || !params.shader) {
+            return;
+        }
+
+        glUseProgram(params.shader);
+
+        glUniform1i(glGetUniformLocation(params.shader, "rows"), static_cast<GLint>(size / rowSize));
+        glUniform1i(glGetUniformLocation(params.shader, "rowSize"), static_cast<GLint>(rowSize));
+        glUniform1f(glGetUniformLocation(params.shader, "minVal"), shaderInp.minVal);
+        glUniform1f(glGetUniformLocation(params.shader, "maxVal"), shaderInp.maxVal);
+
+        glBindTexture(GL_TEXTURE_2D, params.texture);
+        glBindImageTexture(
+            0,
+            params.texture,
+            0,
+            GL_FALSE,
+            0,
+            GL_WRITE_ONLY,
+            GL_RGBA8
+            );
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, dataBuffer);
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, size * sizeof(float), data);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, dataBuffer);
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+        int groupsX = (params.textureSize_x + params.workGroupSize_x - 1) / params.workGroupSize_x;
+        int groupsY = (params.textureSize_y + params.workGroupSize_y - 1) / params.workGroupSize_y;
+        int groupsZ = 1;
+
+        glDispatchCompute(groupsX, groupsY, groupsZ);
+        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+    }
 }

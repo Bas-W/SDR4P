@@ -27,6 +27,11 @@ namespace audio_analyzer_gfx {
         float maxVal;
     };
 
+    struct wfShaderInput {
+        float minVal;
+        float maxVal;
+    };
+
     GLuint initTexture2D();
     GLuint initGpuBuf();
 
@@ -38,4 +43,5 @@ namespace audio_analyzer_gfx {
 
     void drawWaveForm(const float* data, GLuint dataBuffer, size_t size, const ComputeShaderParams& params, const WaveformShaderInput& shaderInp);
     void drawFft(const float* data, const float* holdData, GLuint dataBuffer, GLuint holdDataBuffer, size_t size, const ComputeShaderParams& params, const fftShaderInput& shaderInp);
+    void drawWf(const float* data, GLuint dataBuffer, size_t size, size_t rowSize, const ComputeShaderParams& params, const wfShaderInput& shaderInp);
 }
