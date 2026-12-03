@@ -230,12 +230,15 @@ namespace audio_analyzer {
         m_fftTexIdL = audio_analyzer_gfx::initTexture2D();
         m_fftTexIdR = audio_analyzer_gfx::initTexture2D();
 
-        m_fftHoldLastUpdate = std::chrono::steady_clock::now();
+        m_fftHoldLastUpdateL = std::chrono::steady_clock::now();
+        m_fftHoldLastUpdateR = std::chrono::steady_clock::now();
     }
 
     void Analyzer::initDisplayBuffers(size_t waveformBufSize, size_t waterfallBinCount) {
         std::lock_guard<std::mutex> lock(m_mutex);
         std::lock_guard<std::mutex> lockDispBuf(m_displayBufMutex);
+        std::unique_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
+        std::unique_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
 
         m_waveformDisplayBufSize = waveformBufSize;
         m_waterfallBinCount = waterfallBinCount;
@@ -269,6 +272,12 @@ namespace audio_analyzer {
         if (m_fftHoldBufR) free(m_fftHoldBufR);
         m_fftHoldBufR = static_cast<float*>(calloc(usableBins, sizeof(float)));
 
+        if (m_fftHoldDelayBufL) free(m_fftHoldDelayBufL);
+        m_fftHoldDelayBufL = static_cast<uint32_t*>(calloc(usableBins, sizeof(uint32_t)));
+
+        if (m_fftHoldDelayBufR) free(m_fftHoldDelayBufR);
+        m_fftHoldDelayBufR = static_cast<uint32_t*>(calloc(usableBins, sizeof(uint32_t)));
+
         if (m_fftWorkBuf) free(m_fftWorkBuf);
         m_fftWorkBuf = static_cast<float*>(calloc(usableBins, sizeof(float)));
 
@@ -286,6 +295,8 @@ namespace audio_analyzer {
     void Analyzer::freeDisplayBuffers() {
         std::lock_guard<std::mutex> lock(m_mutex);
         std::lock_guard<std::mutex> lockDispBuf(m_displayBufMutex);
+        std::unique_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
+        std::unique_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
 
         m_waveformDisplayBufSize = 0;
 
@@ -318,6 +329,16 @@ namespace audio_analyzer {
         if (m_fftHoldBufR) {
             free(m_fftHoldBufR);
             m_fftHoldBufR = nullptr;
+        }
+
+        if (m_fftHoldDelayBufL) {
+            free(m_fftHoldDelayBufL);
+            m_fftHoldDelayBufL = nullptr;
+        }
+
+        if (m_fftHoldDelayBufR) {
+            free(m_fftHoldDelayBufR);
+            m_fftHoldDelayBufR = nullptr;
         }
 
         if (m_fftWorkBuf) {
@@ -625,7 +646,7 @@ namespace audio_analyzer {
                     if (renderMode == RenderMode_Shader) {
                         ZoneScopedN("draw_analyzer_disp_fftPlots_shader");
 
-                        processFftDispBufs();
+                        smoothFftDispBufs();
 
                         ImVec2 spaceAvail = ImGui::GetContentRegionAvail();
                         ImVec2 fftDispSize;
@@ -646,6 +667,8 @@ namespace audio_analyzer {
                             m_fftDispHeight = std::clamp(newFftDispHeight, fftDisp_display_size_min, fftDisp_display_size_max);
                             setFftDispTexParams(m_fftDispWidth, m_fftDispHeight);
                         }
+
+                        std::shared_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
 
                         if (m_fftGpuBufId && m_fftTexIdL && m_fftShader) {
                             if (m_fftShader && m_fftShader->shader.m_shaderProgram) {
@@ -668,6 +691,7 @@ namespace audio_analyzer {
                             ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdL)), fftDispSize);
                         }
                         if (!isMono) {
+                            std::shared_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
                             if (m_fftGpuBufId && m_fftTexIdR && m_fftShader) {
                                 if (m_fftShader && m_fftShader->shader.m_shaderProgram) {
                                     audio_analyzer_gfx::ComputeShaderParams params{
@@ -846,7 +870,6 @@ namespace audio_analyzer {
         ImGui::EndChild();
     }
 
-    // @TODO: add real mono channel
     void Analyzer::audioHandler(dsp::stereo_t* data, int count, void* ctx) {
         ZoneScoped;
         Analyzer* _this = static_cast<Analyzer*>(ctx);
@@ -879,16 +902,46 @@ namespace audio_analyzer {
         if (!_this->m_outStreamR.swap(count)) flog::error("audio_analyzer failed to write data to outStreamL");
     }
 
+    void Analyzer::fftHandler(float* data, int count, uint fftSize, std::chrono::steady_clock::time_point* lastUpdate, float holdDecayRate, float holdDecayDelay, float fftMinVal, float* holdBuf, uint32_t* holdDelayBuf) {
+        ZoneScoped;
+        uint usefulBins = fftSize / 2;
+        if (count != usefulBins) return;
+        if (!(data && lastUpdate && holdBuf && holdDelayBuf)) return;
+
+        std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
+        int32_t timeDiff = abs(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::duration<float>(currentTime - *lastUpdate)).count());
+
+        for (uint i = 0; i < count; i++) {
+            holdDelayBuf[i] += timeDiff;
+            if (data[i] >= holdBuf[i]) {
+                holdBuf[i] = data[i];
+                holdDelayBuf[i] = 0;
+            } else if (holdDelayBuf[i] > holdDecayDelay && holdDecayDelay > 0.0f) {
+                holdBuf[i] = std::max(holdBuf[i] - (float)timeDiff * holdDecayRate, fftMinVal);
+            }
+        }
+
+        *lastUpdate = std::chrono::steady_clock::now();
+    }
+
     void Analyzer::fftHandlerL(float* data, int count, void* ctx) {
         ZoneScoped;
         Analyzer* _this = static_cast<Analyzer*>(ctx);
         _this->m_waterfallRingBufL.push(data, count);
+
+        std::unique_lock<std::shared_mutex> lck(_this->m_fftBufMtxL);
+        fftHandler(data, count, _this->m_fftSize, &_this->m_fftHoldLastUpdateL, _this->m_fftHoldDecayRate.load(), _this->m_fftHoldDecayDelay.load(),
+            _this->m_fftMinVal.load() - 1.0f, _this->m_fftHoldBufL, _this->m_fftHoldDelayBufL);
     }
 
     void Analyzer::fftHandlerR(float* data, int count, void* ctx) {
         ZoneScoped;
         Analyzer* _this = static_cast<Analyzer*>(ctx);
         _this->m_waterfallRingBufR.push(data, count);
+
+        std::unique_lock<std::shared_mutex> lck(_this->m_fftBufMtxR);
+        fftHandler(data, count, _this->m_fftSize, &_this->m_fftHoldLastUpdateR, _this->m_fftHoldDecayRate.load(), _this->m_fftHoldDecayDelay.load(),
+            _this->m_fftMinVal.load() - 1.0f, _this->m_fftHoldBufR, _this->m_fftHoldDelayBufR);
     }
 
     void Analyzer::streamRegisteredHandler(std::string name, void* ctx) {
@@ -920,27 +973,26 @@ namespace audio_analyzer {
         }
     }
 
-    void Analyzer::processFftDispBufs() {
+    void Analyzer::smoothFftDispBufs() {
         ZoneScoped;
+
+        std::unique_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
+        std::unique_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
 
         uint usableBins = m_fftSize / 2;
         if (m_fftBufL && m_fftHoldBufL && m_fftWorkBuf && usableBins > 0) {
-            processFftDispBuf(m_waterfallRingBufL, m_fftBufL, m_fftHoldBufL, m_fftWorkBuf, usableBins, m_fftHoldLastUpdate);
+            smoothFftDispBuf(m_waterfallRingBufL, m_fftBufL, m_fftWorkBuf, usableBins, m_fftHoldLastUpdateL);
         }
         if ((!m_mono) && m_fftBufR && m_fftHoldBufR && m_fftWorkBuf && usableBins > 0) {
-            processFftDispBuf(m_waterfallRingBufR, m_fftBufR, m_fftHoldBufR, m_fftWorkBuf, usableBins, m_fftHoldLastUpdate);
+            smoothFftDispBuf(m_waterfallRingBufR, m_fftBufR, m_fftWorkBuf, usableBins, m_fftHoldLastUpdateL);
         }
-        m_fftHoldLastUpdate = std::chrono::steady_clock::now();
     }
 
     // @TODO: SIMD?
-    void Analyzer::processFftDispBuf(rbuf::SharedRingBuffer<float>& ringBuf, float* fftBuf, float* fftHoldBuf, float* fftWorkBuf, uint size, std::chrono::steady_clock::time_point lastUpdate) {
+    void Analyzer::smoothFftDispBuf(rbuf::SharedRingBuffer<float>& ringBuf, float* fftBuf, float* fftWorkBuf, uint size, std::chrono::steady_clock::time_point lastUpdate) {
         ZoneScoped;
 
-        if (!(fftBuf && fftHoldBuf && fftWorkBuf && size)) return;
-
-        std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
-        int32_t timeDiff = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::duration<float>(currentTime - lastUpdate)).count();
+        if (!(fftBuf && fftWorkBuf && size)) return;
 
         uint offset = (ringBuf.hasWrapped() ? 0 : ringBuf.getWriteIdx()) - 1;
 
@@ -954,16 +1006,6 @@ namespace audio_analyzer {
             }
             for (uint i = 0; i < size; i++) {
                 fftBuf[i] = fftBuf[i] / m_fftSmoothingRate;
-            }
-        }
-        if (m_fftHoldDecayRate > 0.0f) {
-            for (uint i = 0; i < size; i++) {
-                if (fftBuf[i] >= fftHoldBuf[i]) {
-                    fftHoldBuf[i] = fftBuf[i];
-                }
-                else {
-                    fftHoldBuf[i] -= (double)timeDiff * m_fftHoldDecayRate;
-                }
             }
         }
     }
