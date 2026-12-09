@@ -1,7 +1,5 @@
 #version 310 es
 
-// @TODO: add configurable segments (# bars, freq range per bar)
-
 layout(local_size_x = 1, local_size_y = 64) in;
 
 layout(rgba8, binding = 0) uniform writeonly highp image2D outputTexture;
@@ -11,7 +9,7 @@ layout(std430, binding = 1) readonly buffer WfBuffer {
 };
 
 layout(std430, binding = 2) readonly buffer colorMap {
-     uint colors[];
+    uint colors[];
 };
 
 uniform int rows;
@@ -41,58 +39,49 @@ void main() {
     float samplesPerPixel = float(rowSize) / float(size.x);
     float rowsPerPixel = float(rows) / float(size.y);
 
-    float centerRowF = 0.0f;
-    int startRow = 0, endRow = 0;
-    int startSample = 0, endSample = 0;
+    float centerSample = (float(pixel.x) + 0.5f) * samplesPerPixel;
 
-    float totalVal = 0.0f;
-    int n = 0;
+    float sigmaX = max(0.7f, samplesPerPixel * 0.5f);
+    int sFirst = clamp(int(floor(centerSample - 3.0f * sigmaX)), 0, rowSize - 1);
+    int sLast = clamp(int(ceil (centerSample + 3.0f * sigmaX)), 0, rowSize - 1);
 
-    if (rowsPerPixel > 1.0f) {
-        centerRowF = (float(size.y - pixel.y - 1) + 0.5) * rowsPerPixel;
-        float startRowF = centerRowF - rowsPerPixel * 0.5;
-        float endRowF = centerRowF + rowsPerPixel * 0.5;
-
-        startRow = clamp(int(floor(startRowF)), 0, rows - 1);
-        endRow = clamp(int(ceil(endRowF)), 0, rows - 1);
-    } else {
-        centerRowF = float(size.y - pixel.y - 1) * rowsPerPixel;
-
-        startRow = clamp(int(floor(centerRowF)), 0, rows - 1);
-        endRow = clamp(int(ceil(centerRowF)), 0, rows - 1);
+    float sampleWeightSum = 0.0f;
+    for (int s = sFirst; s <= sLast; s++) {
+        float dx = (float(s) + 0.5f) - centerSample;
+        sampleWeightSum += exp(-0.5f * dx * dx / (sigmaX * sigmaX));
     }
 
-    if (samplesPerPixel > 1.0f) {
-        float centerSampleF = (float(pixel.x) + 0.5) * samplesPerPixel;
-        float startSampleF = centerSampleF - samplesPerPixel * 0.5;
-        float endSampleF = centerSampleF + samplesPerPixel * 0.5;
+    float centerRow = (float(size.y - pixel.y) - 0.5f) * rowsPerPixel;
 
-        startSample = clamp(int(floor(startSampleF)), 0, rowSize - 1);
-        endSample = clamp(int(ceil(endSampleF)), 0, rowSize - 1);
-    } else {
-        float sampleF = float(pixel.x) * samplesPerPixel;
+    float sigmaY = max(0.7f, rowsPerPixel * 0.5f);
+    int rFirst = clamp(int(floor(centerRow - 3.0f * sigmaY)), 0, rows - 1);
+    int rLast = clamp(int(ceil (centerRow + 3.0f * sigmaY)), 0, rows - 1);
 
-        startSample = int(sampleF);
-        endSample = int(sampleF);
-    }
+    float weightedSum = 0.0f;
+    float weightSum = 0.0f;
 
-    for (int i = startRow; i <= endRow; i++) {
-        int rowOffset = i * rowSize;
+    for (int r = rFirst; r <= rLast; r++) {
+        float dy = (float(r) + 0.5f) - centerRow;
+        float wy = exp(-0.5f * dy * dy / (sigmaY * sigmaY));
 
-        int startSampleIdx = startSample + rowOffset;
-        int endSampleIdx = endSample + rowOffset;
-
-        for (int j = startSampleIdx; j <= endSampleIdx; j++) {
-            totalVal += samples[j];
-            n++;
+        int rowOffset = r * rowSize;
+        float rowSum = 0.0f;
+        for (int s = sFirst; s <= sLast; s++) {
+            float dx = (float(s) + 0.5f) - centerSample;
+            float wx = exp(-0.5f * dx * dx / (sigmaX * sigmaX));
+            rowSum += samples[rowOffset + s] * wx;
         }
+
+        weightedSum += (rowSum / sampleWeightSum) * wy;
+        weightSum += wy;
     }
 
-    float normVal = clamp(1.0f - (maxVal - totalVal / float(n)) / valueRange, 0.0f, 1.0f);
+    float avgVal = weightedSum / weightSum;
+    float normVal = clamp(1.0f - (maxVal - avgVal) / valueRange, 0.0f, 1.0f);
 
     float mapIdx = normVal * float(colorMapSize - 1);
     int mapIdxLo = clamp(int(mapIdx), 0, colorMapSize - 1);
-    int mapIdxHi = clamp(int(ceil(mapIdx)), 0 , colorMapSize - 1);
+    int mapIdxHi = clamp(int(ceil(mapIdx)), 0, colorMapSize - 1);
     float mapIdxFractional = mapIdx - floor(mapIdx);
 
     color[0] = float(colors[mapIdxLo] >> 24) / 255.0f * (1.0f - mapIdxFractional) + float(colors[mapIdxHi] >> 24) / 255.0f * mapIdxFractional;
