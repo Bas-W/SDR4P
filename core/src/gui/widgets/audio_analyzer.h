@@ -9,6 +9,7 @@
 #include "dsp/correction/dc_blocker.h"
 #include "dsp/multirate/power_decimator.h"
 #include "dsp/sink/handler_sink.h"
+#include "gui/colormaps.h"
 #include "utils/event.h"
 #include "utils/optionlist.h"
 #include <memory>
@@ -144,6 +145,7 @@ namespace audio_analyzer {
 
         void init();
 
+        void initColorMaps(std::shared_ptr<std::map<std::string, colormaps::Map>> colorMaps);
         void initDisplayBuffers(size_t waveformBufSize, size_t waterfallBinCount = fftWaterfallBinCount_default);
         void freeDisplayBuffers();
 
@@ -168,9 +170,15 @@ namespace audio_analyzer {
 
         std::shared_ptr<std::vector<std::shared_ptr<Shader>>> m_shaders;
 
+        std::shared_ptr<std::map<std::string, colormaps::Map>> m_colorMaps;
+        std::vector<std::string> m_colorMapNames;
+        std::string m_colorMapNames_str;
+        std::vector<std::uint32_t> m_colorMapValues;
+
         bool m_mono = true;
         DisplayMode m_displayMode = DisplayMode_lin;
         RenderMode m_renderMode = RenderMode_Shader;
+        int m_wfColorMapId = 0;
         size_t m_waveformDisplayBufSize = 0;
         int m_audioStreamId = 0;
         std::string m_audioStreamName;
@@ -249,6 +257,7 @@ namespace audio_analyzer {
 
         std::shared_ptr<Shader> m_wfShader = nullptr;
         GLuint m_wfGpuBufId = 0;
+        GLuint m_wfColorMapGpuBufId = 0;
         GLuint m_wfTexIdL = 0;
         GLuint m_wfTexIdR = 0;
 
@@ -263,6 +272,8 @@ namespace audio_analyzer {
 
         void smoothFftDispBufs();
         void smoothFftDispBuf(rbuf::SharedRingBuffer<float>& ringBuf, float* fftBuf, float* fftWorkBuf, uint size, std::chrono::steady_clock::time_point lastUpdate);
+
+        void setColorMapValues(int idx);
     };
 
     class Manager {
@@ -283,5 +294,6 @@ namespace audio_analyzer {
         std::shared_ptr<OptionList<std::string, std::string>> m_audioStreams;
         std::shared_ptr<std::vector<std::shared_ptr<Shader>>> m_shaders;
         std::shared_ptr<std::vector<std::string>> m_shaderCategories;
+        std::shared_ptr<std::map<std::string, colormaps::Map>> m_colorMaps;
     };
 }

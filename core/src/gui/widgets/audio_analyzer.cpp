@@ -3,10 +3,12 @@
 #include "core.h"
 #include "imgui.h"
 #include "implot.h"
+#include "gui/colormaps.h"
 #include "signal_path/signal_path.h"
 #include <filesystem>
 #include <fstream>
 #include <json.hpp>
+#include <utility>
 
 namespace audio_analyzer {
     Processor::~Processor() {
@@ -233,11 +235,25 @@ namespace audio_analyzer {
         m_fftTexIdR = audio_analyzer_gfx::initTexture2D();
 
         m_wfGpuBufId = audio_analyzer_gfx::initGpuBuf();
+        m_wfColorMapGpuBufId = audio_analyzer_gfx::initGpuBuf();
         m_wfTexIdL = audio_analyzer_gfx::initTexture2D();
         m_wfTexIdR = audio_analyzer_gfx::initTexture2D();
 
         m_fftHoldLastUpdateL = std::chrono::steady_clock::now();
         m_fftHoldLastUpdateR = std::chrono::steady_clock::now();
+    }
+
+    void Analyzer::initColorMaps(std::shared_ptr<std::map<std::string, colormaps::Map>> colorMaps) {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        std::lock_guard<std::mutex> lockDispBuf(m_displayBufMutex);
+        m_colorMaps = std::move(colorMaps);
+        m_colorMapNames.clear();
+        m_colorMapNames_str = "";
+        for (const auto& [name, map] : *m_colorMaps) {
+            m_colorMapNames.push_back(name);
+            m_colorMapNames_str += name + '\0';
+        }
+        setColorMapValues(m_wfColorMapId);
     }
 
     void Analyzer::initDisplayBuffers(size_t waveformBufSize, size_t waterfallBinCount) {
@@ -369,6 +385,7 @@ namespace audio_analyzer {
         audio_analyzer_gfx::freeTexture2D(&m_fftTexIdR);
 
         audio_analyzer_gfx::freeGpuBuf(&m_wfGpuBufId);
+        audio_analyzer_gfx::freeGpuBuf(&m_wfColorMapGpuBufId);
         audio_analyzer_gfx::freeTexture2D(&m_wfTexIdL);
         audio_analyzer_gfx::freeTexture2D(&m_wfTexIdR);
     }
@@ -495,6 +512,8 @@ namespace audio_analyzer {
         bool isMono = m_mono;
         DisplayMode displayMode = m_displayMode;
         bool dispModeChanged = false;
+        int wfColorMapId = m_wfColorMapId;
+        bool wfColorMapIdChanged = false;
         size_t displayBufSize = m_waveformDisplayBufSize;
         size_t waterfallFreqBinCount = m_waterfallBinCount;
         int fftSize = m_fftSize;
@@ -521,16 +540,24 @@ namespace audio_analyzer {
         ImGui::SameLine();
 
         ImGui::SetNextItemWidth(150 * style::uiScale);
-        if (ImGui::Combo("Freq. Axis Scaling##analyzer_dispMode", reinterpret_cast<int*>(&displayMode), DisplayMode_str)) {
-            m_displayMode = displayMode;
-            dispModeChanged = true;
-        }
-
-        ImGui::SameLine();
-
-        ImGui::SetNextItemWidth(150 * style::uiScale);
         if (ImGui::Combo("Render Mode##analyzer_renderMode", reinterpret_cast<int*>(&renderMode), RenderMode_str)) {
             m_renderMode = renderMode;
+        }
+
+        if (renderMode == RenderMode_ImPlot) {
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(150 * style::uiScale);
+            if (ImGui::Combo("Freq. Axis Scaling##analyzer_dispMode", reinterpret_cast<int*>(&displayMode), DisplayMode_str)) {
+                m_displayMode = displayMode;
+                dispModeChanged = true;
+            }
+        } else {
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(150 * style::uiScale);
+            if (ImGui::Combo("Waterfall Color Map##analyzer_wfColorMap", reinterpret_cast<int*>(&wfColorMapId), m_colorMapNames_str.c_str())) {
+                m_wfColorMapId = wfColorMapId;
+                wfColorMapIdChanged = true;
+            }
         }
 
         double fftBinHz = static_cast<double>(sampleRate) / static_cast<double>(fftSize);
@@ -767,7 +794,7 @@ namespace audio_analyzer {
                                     0.0f
                                 };
 
-                                audio_analyzer_gfx::drawWf(m_waterfallDisplayBuf, m_wfGpuBufId, waterfallFreqBinCount * usefulBins, usefulBins, params, input);
+                                audio_analyzer_gfx::drawWf(m_waterfallDisplayBuf, m_colorMapValues.data(), m_wfGpuBufId, m_wfColorMapGpuBufId, waterfallFreqBinCount * usefulBins, usefulBins, m_colorMapValues.size(), params, input);
                             }
                             ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_wfTexIdL)), wfDispSize);
                         }
@@ -789,7 +816,7 @@ namespace audio_analyzer {
                                         0.0f
                                     };
 
-                                    audio_analyzer_gfx::drawWf(m_waterfallDisplayBuf, m_wfGpuBufId, waterfallFreqBinCount * usefulBins, usefulBins, params, input);
+                                    audio_analyzer_gfx::drawWf(m_waterfallDisplayBuf, m_colorMapValues.data(), m_wfGpuBufId, m_wfColorMapGpuBufId, waterfallFreqBinCount * usefulBins, usefulBins, m_colorMapValues.size(), params, input);
                                 }
                                 ImGui::SameLine();
                                 ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_wfTexIdR)), wfDispSize);
@@ -949,6 +976,10 @@ namespace audio_analyzer {
             }
         }
         ImGui::EndChild();
+
+        if (wfColorMapIdChanged) {
+            setColorMapValues(wfColorMapId);
+        }
     }
 
     void Analyzer::audioHandler(dsp::stereo_t* data, int count, void* ctx) {
@@ -1091,7 +1122,35 @@ namespace audio_analyzer {
         }
     }
 
+    void Analyzer::setColorMapValues(int idx) {
+        if (m_colorMaps->empty() || idx >= m_colorMaps->size()) {
+            flog::error("setColorMapValues: invalid idx or empty \"colorMaps\" map");
+            return;
+        }
+
+        const auto it_map = std::next(m_colorMaps->begin(), idx);
+
+        int entryCount = it_map->second.entryCount;
+
+        m_colorMapValues.clear();
+        m_colorMapValues.reserve(entryCount);
+
+        for (int i = 0; i < entryCount; i++) {
+            uint32_t color;
+            const uint32_t r = static_cast<uint8_t>(it_map->second.map[i * 3]);
+            const uint32_t g = static_cast<uint8_t>(it_map->second.map[(i * 3) + 1]);
+            const uint32_t b = static_cast<uint8_t>(it_map->second.map[(i * 3) + 2]);
+
+            color = (r << 24) | (g << 16) | (b << 8) | 0xffu;
+            m_colorMapValues.push_back(color);
+        }
+
+        audio_analyzer_gfx::setGpuBufParams(m_wfColorMapGpuBufId, entryCount * sizeof(uint32_t));
+    }
+
     void Manager::init() {
+        m_colorMaps = std::make_shared<std::map<std::string, colormaps::Map>>(colormaps::maps);
+
         m_shaders = std::make_shared<std::vector<std::shared_ptr<Shader>>>();
         m_shaderCategories = std::make_shared<std::vector<std::string>>();
         loadShaders();
@@ -1186,6 +1245,7 @@ namespace audio_analyzer {
     void Manager::addAnalyzer() {
         std::shared_ptr<Analyzer> analyzer = std::make_shared<Analyzer>();
         analyzer->init();
+        analyzer->initColorMaps(m_colorMaps);
         analyzer->initShaders(m_shaders);
         analyzer->initDisplayBuffers(240000);
         analyzer->start();

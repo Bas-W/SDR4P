@@ -10,8 +10,13 @@ layout(std430, binding = 1) readonly buffer WfBuffer {
     float samples[];
 };
 
+layout(std430, binding = 2) readonly buffer colorMap {
+     uint colors[];
+};
+
 uniform int rows;
 uniform int rowSize;
+uniform int colorMapSize;
 uniform float minVal;
 uniform float maxVal;
 
@@ -36,6 +41,7 @@ void main() {
     float samplesPerPixel = float(rowSize) / float(size.x);
     float rowsPerPixel = float(rows) / float(size.y);
 
+    float centerRowF = 0.0f;
     int startRow = 0, endRow = 0;
     int startSample = 0, endSample = 0;
 
@@ -43,17 +49,17 @@ void main() {
     int n = 0;
 
     if (rowsPerPixel > 1.0f) {
-        float centerRowF = (float(size.y - pixel.y - 1) + 0.5) * rowsPerPixel;
+        centerRowF = (float(size.y - pixel.y - 1) + 0.5) * rowsPerPixel;
         float startRowF = centerRowF - rowsPerPixel * 0.5;
         float endRowF = centerRowF + rowsPerPixel * 0.5;
 
         startRow = clamp(int(floor(startRowF)), 0, rows - 1);
         endRow = clamp(int(ceil(endRowF)), 0, rows - 1);
     } else {
-        float rowF = float(size.y - pixel.y - 1) * rowsPerPixel;
+        centerRowF = float(size.y - pixel.y - 1) * rowsPerPixel;
 
-        startRow = int(rowF);
-        endRow = int(rowF);
+        startRow = clamp(int(floor(centerRowF)), 0, rows - 1);
+        endRow = clamp(int(ceil(centerRowF)), 0, rows - 1);
     }
 
     if (samplesPerPixel > 1.0f) {
@@ -82,13 +88,16 @@ void main() {
         }
     }
 
-    float avgVal = totalVal / float(n);
+    float normVal = clamp(1.0f - (maxVal - totalVal / float(n)) / valueRange, 0.0f, 1.0f);
 
-    float colR = 1.0f - clamp((maxVal - avgVal) / valueRange, 0.0f, 1.0f);
-    float colB = clamp((maxVal - avgVal) / valueRange, 0.0f, 1.0f);
+    float mapIdx = normVal * float(colorMapSize - 1);
+    int mapIdxLo = clamp(int(mapIdx), 0, colorMapSize - 1);
+    int mapIdxHi = clamp(int(ceil(mapIdx)), 0 , colorMapSize - 1);
+    float mapIdxFractional = mapIdx - floor(mapIdx);
 
-    color[0] = colR;
-    color[2] = colB;
+    color[0] = float(colors[mapIdxLo] >> 24) / 255.0f * (1.0f - mapIdxFractional) + float(colors[mapIdxHi] >> 24) / 255.0f * mapIdxFractional;
+    color[1] = float((colors[mapIdxLo] >> 16) & 0xffu) / 255.0f * (1.0f - mapIdxFractional) + float((colors[mapIdxHi] >> 16) & 0xffu) / 255.0f * mapIdxFractional;
+    color[2] = float((colors[mapIdxLo] >> 8) & 0xffu) / 255.0f * (1.0f - mapIdxFractional) + float((colors[mapIdxHi] >> 8) & 0xffu) / 255.0f * mapIdxFractional;
 
     imageStore(outputTexture, pixel, color);
 }

@@ -42,8 +42,6 @@ void MainWindow::init() {
 
     credits::init();
 
-    gui::audioAnalyzer.init();
-
     core::configManager.acquire();
     json menuElements = core::configManager.conf["menuElements"];
     std::string modulesDir = core::configManager.conf["modulesDirectory"];
@@ -192,6 +190,7 @@ void MainWindow::init() {
     displaymenu::init();
     vfo_color_menu::init();
     module_manager_menu::init();
+    gui::audioAnalyzer.init();
 
     // TODO for 0.2.5
     // Fix gain not updated on startup, soapysdr

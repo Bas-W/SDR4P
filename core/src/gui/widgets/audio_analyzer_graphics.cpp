@@ -51,6 +51,11 @@ namespace audio_analyzer_gfx {
         glBindTexture(GL_TEXTURE_2D, 0);
     }
 
+    /** Set GPU buffer parameters
+     *
+     * @param buf Buffer ID
+     * @param size Size in bytes
+     */
     void setGpuBufParams(GLuint buf, uint size) {
         ZoneScoped;
 
@@ -190,14 +195,17 @@ namespace audio_analyzer_gfx {
      * Renders a frequency domain waterfall display based on the provided sample data, using a shader.
      *
      * @param data Pointer to the sample data
+     * @param colorMapData Pointer to the color map to be used
      * @param dataBuffer ID of the OpenGL buffer for the sample data
+     * @param colorMapBuffer ID of the OpenGL buffer for the color map
      * @param size Size of sample data buffer (# of samples)
      * @param rowSize # of samples per waterfall row (should equal fft binsize)
+     * @param colorMapSize # of elements in the color map
      * @param params Parameters for shader handling
      * @param shaderInp Input (settings) to pass to the shader
      */
 
-    void drawWf(const float* data, GLuint dataBuffer, size_t size, size_t rowSize, const ComputeShaderParams& params, const wfShaderInput& shaderInp) {
+    void drawWf(const float* data, const uint32_t* colorMapData, GLuint dataBuffer, GLuint colorMapBuffer, size_t size, size_t rowSize, size_t colorMapSize, const ComputeShaderParams& params, const wfShaderInput& shaderInp) {
         ZoneScoped;
 
         if (!data || !dataBuffer || !size || !params.texture || !params.shader) {
@@ -208,6 +216,7 @@ namespace audio_analyzer_gfx {
 
         glUniform1i(glGetUniformLocation(params.shader, "rows"), static_cast<GLint>(size / rowSize));
         glUniform1i(glGetUniformLocation(params.shader, "rowSize"), static_cast<GLint>(rowSize));
+        glUniform1i(glGetUniformLocation(params.shader, "colorMapSize"), static_cast<GLint>(colorMapSize));
         glUniform1f(glGetUniformLocation(params.shader, "minVal"), shaderInp.minVal);
         glUniform1f(glGetUniformLocation(params.shader, "maxVal"), shaderInp.maxVal);
 
@@ -225,6 +234,10 @@ namespace audio_analyzer_gfx {
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, dataBuffer);
         glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, size * sizeof(float), data);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, dataBuffer);
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, colorMapBuffer);
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, colorMapSize * sizeof(uint32_t), colorMapData);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, colorMapBuffer);
 
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 
