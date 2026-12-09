@@ -2,11 +2,6 @@
 #include "utils/opengl_helpers.h"
 
 namespace audio_analyzer_gfx {
-    struct Shader {
-        std::string name;
-        opengl_helpers::computeShader shader;
-    };
-
     struct ComputeShaderParams {
         GLuint texture;
         GLuint shader;

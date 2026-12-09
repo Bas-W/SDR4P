@@ -20,6 +20,9 @@
 #include <fftw3.h>
 
 namespace audio_analyzer {
+    constexpr char shader_fileName[] = "shader.glsl";
+    constexpr char shader_info_fileName[] = "info.json";
+
     constexpr uint32_t fftFreqBinSize_default = 2048;
     constexpr uint32_t fftFreqRate_default = 25;
     constexpr uint32_t fftWaterfallBinCount_default = 256;
@@ -66,6 +69,13 @@ namespace audio_analyzer {
     };
 
     inline const char* RenderMode_str {"Shader\0ImPlot\0"};
+
+    struct Shader {
+        std::string name;
+        std::string description;
+        std::string category;
+        opengl_helpers::computeShader shader;
+    };
 
     class Processor {
     public:
@@ -137,7 +147,7 @@ namespace audio_analyzer {
         void initDisplayBuffers(size_t waveformBufSize, size_t waterfallBinCount = fftWaterfallBinCount_default);
         void freeDisplayBuffers();
 
-        void initShaders(std::shared_ptr<std::vector<std::shared_ptr<audio_analyzer_gfx::Shader>>> computeShaders);
+        void initShaders(const std::shared_ptr<std::vector<std::shared_ptr<Shader>>>& shaders);
         void setWaveformDispTexParams(uint width, uint height);
         void setFftDispTexParams(uint width, uint height);
         void setWfDispTexParams(uint width, uint height);
@@ -156,7 +166,7 @@ namespace audio_analyzer {
         std::mutex m_mutex;
         std::mutex m_displayBufMutex;
 
-        std::shared_ptr<std::vector<std::shared_ptr<audio_analyzer_gfx::Shader>>> m_computeShaders;
+        std::shared_ptr<std::vector<std::shared_ptr<Shader>>> m_shaders;
 
         bool m_mono = true;
         DisplayMode m_displayMode = DisplayMode_lin;
@@ -226,18 +236,18 @@ namespace audio_analyzer {
         float* m_fftWorkBuf = nullptr;
         float* m_waterfallDisplayBuf = nullptr;
 
-        std::shared_ptr<audio_analyzer_gfx::Shader> m_waveformShader = nullptr;
+        std::shared_ptr<Shader> m_waveformShader = nullptr;
         GLuint m_waveformGpuBufId = 0;
         GLuint m_waveformTexIdL = 0;
         GLuint m_waveformTexIdR = 0;
 
-        std::shared_ptr<audio_analyzer_gfx::Shader> m_fftShader = nullptr;
+        std::shared_ptr<Shader> m_fftShader = nullptr;
         GLuint m_fftGpuBufId = 0;
         GLuint m_fftHoldGpuBufId = 0;
         GLuint m_fftTexIdL = 0;
         GLuint m_fftTexIdR = 0;
 
-        std::shared_ptr<audio_analyzer_gfx::Shader> m_wfShader = nullptr;
+        std::shared_ptr<Shader> m_wfShader = nullptr;
         GLuint m_wfGpuBufId = 0;
         GLuint m_wfTexIdL = 0;
         GLuint m_wfTexIdR = 0;
@@ -271,6 +281,7 @@ namespace audio_analyzer {
     private:
         std::vector<std::shared_ptr<Analyzer>> m_analyzers;
         std::shared_ptr<OptionList<std::string, std::string>> m_audioStreams;
-        std::shared_ptr<std::vector<std::shared_ptr<audio_analyzer_gfx::Shader>>> m_computeShaders;
+        std::shared_ptr<std::vector<std::shared_ptr<Shader>>> m_shaders;
+        std::shared_ptr<std::vector<std::string>> m_shaderCategories;
     };
 }

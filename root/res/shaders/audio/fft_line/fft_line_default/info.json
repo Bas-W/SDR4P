@@ -1,0 +1,5 @@
+{
+  "name": "Default",
+  "description": "Default frequency domain line-graph shader.",
+  "shader_file": "fft_line_default.glsl"
+}

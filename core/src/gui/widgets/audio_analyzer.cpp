@@ -5,6 +5,8 @@
 #include "implot.h"
 #include "signal_path/signal_path.h"
 #include <filesystem>
+#include <fstream>
+#include <json.hpp>
 
 namespace audio_analyzer {
     Processor::~Processor() {
@@ -372,17 +374,19 @@ namespace audio_analyzer {
     }
 
     // @TODO: temporary hack, implement proper system
-    void Analyzer::initShaders(std::shared_ptr<std::vector<std::shared_ptr<audio_analyzer_gfx::Shader>>> computeShaders) {
-        m_computeShaders = computeShaders;
-        for (int i = 0; i < m_computeShaders->size(); i++) {
-            if (m_computeShaders->at(i)->name == "waveform_default") {
-                m_waveformShader = m_computeShaders->at(i);
-            }
-            if (m_computeShaders->at(i)->name == "fft_line_default") {
-                m_fftShader = m_computeShaders->at(i);
-            }
-            if (m_computeShaders->at(i)->name == "waterfall_default") {
-                m_wfShader = m_computeShaders->at(i);
+    void Analyzer::initShaders(const std::shared_ptr<std::vector<std::shared_ptr<Shader>>>& shaders) {
+        m_shaders = shaders;
+        for (int i = 0; i < m_shaders->size(); i++) {
+            if (m_shaders->at(i)->name == "Default") {
+                if (m_shaders->at(i)->category == "waveform") {
+                    m_waveformShader = m_shaders->at(i);
+                }
+                if (m_shaders->at(i)->category == "fft_line") {
+                    m_fftShader = m_shaders->at(i);
+                }
+                if (m_shaders->at(i)->category == "waterfall") {
+                    m_wfShader = m_shaders->at(i);
+                }
             }
         }
     }
@@ -1088,7 +1092,8 @@ namespace audio_analyzer {
     }
 
     void Manager::init() {
-        m_computeShaders = std::make_shared<std::vector<std::shared_ptr<audio_analyzer_gfx::Shader>>>();
+        m_shaders = std::make_shared<std::vector<std::shared_ptr<Shader>>>();
+        m_shaderCategories = std::make_shared<std::vector<std::string>>();
         loadShaders();
     }
 
@@ -1096,87 +1101,92 @@ namespace audio_analyzer {
         return;
     }
 
-    // @TODO: temporary hack, implement proper system
     void Manager::loadShaders() {
         core::configManager.acquire();
         std::string resDir = core::configManager.conf["resourcesDirectory"];
         core::configManager.release();
 
-        std::string shaderPath = resDir + "/shaders/audio/waveform/waveform_default.glsl";
+        std::string shaderDir = resDir + "/shaders/audio";
 
-        if (std::filesystem::is_regular_file(shaderPath)) {
-            flog::info("Loading shader file: \"{}\"", shaderPath);
-            std::FILE* file = fopen(shaderPath.c_str(), "r");
-            if (!file) {
-                flog::error("Failed to load shader file");
-            }
-            else {
-                std::shared_ptr<audio_analyzer_gfx::Shader> waveformShader = std::make_shared<audio_analyzer_gfx::Shader>();
-                waveformShader->name = "waveform_default";
-                if (!waveformShader->shader.load(file)) {
-                    flog::error("Failed to load waveform shader");
-                }
-                else {
-                    m_computeShaders->push_back(waveformShader);
-                }
-                fclose(file);
-            }
-        }
-        else {
-            flog::error("Failed to load waveform shader, invalid path");
+        if (!std::filesystem::is_directory(shaderDir)) {
+            flog::error("Failed to load shaders: shader directory at \"{}\" does not exist or is not a directory", shaderDir);
+            return;
         }
 
-        shaderPath = resDir + "/shaders/audio/fft/line/fft_line_default.glsl";
-        if (std::filesystem::is_regular_file(shaderPath)) {
-            flog::info("Loading shader file: \"{}\"", shaderPath);
-            std::FILE* file = fopen(shaderPath.c_str(), "r");
-            if (!file) {
-                flog::error("Failed to load shader file");
-            }
-            else {
-                std::shared_ptr<audio_analyzer_gfx::Shader> fftShader = std::make_shared<audio_analyzer_gfx::Shader>();
-                fftShader->name = "fft_line_default";
-                if (!fftShader->shader.load(file)) {
-                    flog::error("Failed to load fft shader");
-                }
-                else {
-                    m_computeShaders->push_back(fftShader);
-                }
-                fclose(file);
-            }
-        }
-        else {
-            flog::error("Failed to load fft shader, invalid path");
-        }
+        m_shaders->clear();
+        m_shaderCategories->clear();
 
-        shaderPath = resDir + "/shaders/audio/waterfall/waterfall_default.glsl";
-        if (std::filesystem::is_regular_file(shaderPath)) {
-            flog::info("Loading shader file: \"{}\"", shaderPath);
-            std::FILE* file = fopen(shaderPath.c_str(), "r");
-            if (!file) {
-                flog::error("Failed to load shader file");
-            }
-            else {
-                std::shared_ptr<audio_analyzer_gfx::Shader> wfShader = std::make_shared<audio_analyzer_gfx::Shader>();
-                wfShader->name = "waterfall_default";
-                if (!wfShader->shader.load(file)) {
-                    flog::error("Failed to load waterfall shader");
+        for (const auto& dir : std::filesystem::directory_iterator(shaderDir)) {
+            std::string category = dir.path().filename().generic_string();
+            m_shaderCategories->push_back(category);
+
+            for (const auto& subDir : std::filesystem::directory_iterator(dir)) {
+                std::string shaderDirPath = subDir.path().generic_string();
+                std::string shaderFilePath = shaderDirPath + "/" + shader_fileName;
+                std::string shaderInfoFilePath = shaderDirPath + "/" + shader_info_fileName;
+
+                flog::info("Loading shader in directory \"{}\"...", shaderDirPath);
+
+                if (!std::filesystem::is_regular_file(shaderFilePath)) {
+                    flog::error("Failed to load shader in directory \"{}\": no shader file", shaderDirPath);
+                    continue;
                 }
-                else {
-                    m_computeShaders->push_back(wfShader);
+
+                if (!std::filesystem::is_regular_file(shaderInfoFilePath)) {
+                    flog::error("Failed to load shader in directory \"{}\": no info file", shaderDirPath);
+                    continue;
                 }
-                fclose(file);
+
+                std::ifstream infoFile(shaderInfoFilePath);
+                json data;
+                infoFile >> data;
+                infoFile.close();
+
+                if (!data.contains("name")) {
+                    flog::error("Failed to load shader: info file missing \"name\" key");
+                    continue;
+                }
+
+                if (!data["name"].is_string()) {
+                    flog::error("Failed to load shader: info file \"name\" key is not a string");
+                    continue;
+                }
+
+                if (!data.contains("description")) {
+                    flog::error("Failed to load shader: info file missing \"description\" key");
+                    continue;
+                }
+
+                if (!data["description"].is_string()) {
+                    flog::error("Failed to load shader: info file \"description\" key is not a string");
+                    continue;
+                }
+
+                std::FILE* shaderFile = fopen(shaderFilePath.c_str(), "r");
+                if (!shaderFile) {
+                    flog::error("Failed to load shader: shader file could not be loaded");
+                    continue;
+                }
+
+                std::shared_ptr<Shader> shader = std::make_shared<Shader>();
+                shader->name = data["name"];
+                shader->description = data["description"];
+                shader->category = category;
+                if (!shader->shader.load(shaderFile)) {
+                    flog::error("Failed to load shader: shader program could not be loaded");
+                } else {
+                    m_shaders->push_back(shader);
+                }
+
+                fclose(shaderFile);
             }
-        }
-        else {
-            flog::error("Failed to load waterfall shader, invalid path");
         }
     }
 
     void Manager::addAnalyzer() {
         std::shared_ptr<Analyzer> analyzer = std::make_shared<Analyzer>();
         analyzer->init();
-        analyzer->initShaders(m_computeShaders);
+        analyzer->initShaders(m_shaders);
         analyzer->initDisplayBuffers(240000);
         analyzer->start();
         m_analyzers.push_back(analyzer);

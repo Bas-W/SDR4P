@@ -1,0 +1,5 @@
+{
+  "name": "Default",
+  "description": "Default waterfall shader.",
+  "shader_file": "waterfall_default.glsl"
+}
