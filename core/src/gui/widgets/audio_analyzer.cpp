@@ -204,6 +204,9 @@ namespace audio_analyzer {
 
     Analyzer::~Analyzer() {
         stop();
+        sigpath::sinkManager.onStreamRegistered.unbindHandler(&m_onStreamRegisteredHandler);
+        sigpath::sinkManager.onStreamUnregister.unbindHandler(&m_onStreamUnregisteredHandler);
+        unsetAudioStream();
         freeDisplayBuffers();
     }
 
@@ -508,7 +511,7 @@ namespace audio_analyzer {
         return m_mono;
     }
 
-    void Analyzer::draw() {
+    void Analyzer::draw(std::function<void()> onClose) {
         ZoneScopedN("draw_analyzer");
         std::unique_lock<std::mutex> lock(m_mutex);
         std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
@@ -561,6 +564,13 @@ namespace audio_analyzer {
             if (ImGui::Combo("Waterfall Color Map##analyzer_wfColorMap", reinterpret_cast<int*>(&wfColorMapId), m_colorMapNames_str.c_str())) {
                 m_wfColorMapId = wfColorMapId;
                 wfColorMapIdChanged = true;
+            }
+        }
+
+        if (onClose) {
+            ImGui::SameLine();
+            if (ImGui::Button("Close")) {
+                onClose();
             }
         }
 
@@ -1164,6 +1174,11 @@ namespace audio_analyzer {
         loadShaders(true);
     }
 
+    void Manager::end() {
+        m_analyzersToRemove.clear();
+        m_analyzers.clear();
+    }
+
     void Manager::doPostInit() {
         return;
     }
@@ -1282,7 +1297,19 @@ namespace audio_analyzer {
         m_analyzers.push_back(analyzer);
     }
 
+    void Manager::handleAnalyzerRemoval() {
+        for (int i = 0; i < m_analyzersToRemove.size(); i++) {
+            auto it = std::find(m_analyzers.begin(), m_analyzers.end(), m_analyzersToRemove.at(i));
+            if (it != m_analyzers.end()) {
+                m_analyzers.erase(it);
+                m_analyzersToRemove.erase(m_analyzersToRemove.begin() + i);
+                flog::info("Removed analyzer");
+            }
+        }
+    }
+
     void Manager::draw() {
+        handleAnalyzerRemoval();
         ZoneScopedN("draw_analyzer_menu");
         if (ImGui::BeginChild("Audio Analyzer")) {
 
@@ -1296,9 +1323,19 @@ namespace audio_analyzer {
                 loadShaders(false);
             }
 
-            for (int i = 0; i < m_analyzers.size(); i++) {
-                m_analyzers.at(i)->draw();
+            if (ImGui::BeginChild("Analyzers")) {
+                const int count = m_analyzers.size();
+                const float heightAvail = ImGui::GetContentRegionAvail().y;
+                const float analyzerHeight = std::max(heightAvail / count - ImGui::GetStyle().ItemSpacing.y, analyzer_display_size_min);
+                for (int i = 0; i < count; i++) {
+                    std::shared_ptr<Analyzer> analyzer = m_analyzers.at(i);
+                    if (ImGui::BeginChild(("##analyzer" + std::to_string(i)).c_str(), ImVec2(0, analyzerHeight))) {
+                        analyzer->draw([this, analyzer]{this->m_analyzersToRemove.push_back(analyzer);});
+                    }
+                    ImGui::EndChild();
+                }
             }
+            ImGui::EndChild();
         }
         ImGui::EndChild();
     }

@@ -24,7 +24,7 @@ namespace rbuf {
             if (m_buf) m_buf.reset();
             m_writeIdx = 0;
             m_size = size;
-            m_buf = std::shared_ptr<T>(static_cast<T*>(std::malloc(size * sizeof(T))), free);
+            m_buf = std::shared_ptr<T>(static_cast<T*>(std::calloc(size, sizeof(T))), free);
         }
 
         void freeBuf() {

@@ -24,6 +24,8 @@ namespace audio_analyzer {
     constexpr char shader_fileName[] = "shader.glsl";
     constexpr char shader_info_fileName[] = "info.json";
 
+    constexpr float analyzer_display_size_min = 100.0f;
+
     constexpr uint32_t fftFreqBinSize_default = 2048;
     constexpr uint32_t fftFreqRate_default = 25;
     constexpr uint32_t fftWaterfallBinCount_default = 256;
@@ -163,7 +165,7 @@ namespace audio_analyzer {
         void setMono(bool mono);
         bool isMono();
 
-        void draw();
+        void draw(std::function<void()> onClose = nullptr);
     private:
         std::mutex m_mutex;
         std::mutex m_displayBufMutex;
@@ -282,11 +284,15 @@ namespace audio_analyzer {
 
         void init();
 
+        void end();
+
         void doPostInit();
 
         void loadShaders(bool clear = false);
 
         void addAnalyzer();
+
+        void handleAnalyzerRemoval();
 
         void draw();
 
@@ -298,5 +304,7 @@ namespace audio_analyzer {
         std::shared_ptr<std::vector<std::shared_ptr<Shader>>> m_shaders;
         std::shared_ptr<std::vector<std::string>> m_shaderCategories;
         std::shared_ptr<std::map<std::string, colormaps::Map>> m_colorMaps;
+
+        std::vector<std::shared_ptr<Analyzer>> m_analyzersToRemove;
     };
 }
