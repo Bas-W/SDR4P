@@ -391,7 +391,10 @@ namespace audio_analyzer {
     }
 
     // @TODO: temporary hack, implement proper system
-    void Analyzer::initShaders(const std::shared_ptr<std::vector<std::shared_ptr<Shader>>>& shaders) {
+    void Analyzer::initShaders(const std::shared_ptr<std::vector<std::shared_ptr<Shader>>>& shaders, const std::shared_ptr<std::shared_mutex>& shaderMutex) {
+        m_shaderMutex = shaderMutex;
+        std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
+
         m_shaders = shaders;
         for (int i = 0; i < m_shaders->size(); i++) {
             if (m_shaders->at(i)->name == "Default") {
@@ -508,6 +511,7 @@ namespace audio_analyzer {
     void Analyzer::draw() {
         ZoneScopedN("draw_analyzer");
         std::unique_lock<std::mutex> lock(m_mutex);
+        std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
 
         bool isMono = m_mono;
         DisplayMode displayMode = m_displayMode;
@@ -1149,42 +1153,54 @@ namespace audio_analyzer {
     }
 
     void Manager::init() {
-        m_colorMaps = std::make_shared<std::map<std::string, colormaps::Map>>(colormaps::maps);
+        flog::info("Initializing Audio Analyzer...");
 
+        m_shaderMutex = std::make_shared<std::shared_mutex>();
+
+        m_colorMaps = std::make_shared<std::map<std::string, colormaps::Map>>(colormaps::maps);
         m_shaders = std::make_shared<std::vector<std::shared_ptr<Shader>>>();
         m_shaderCategories = std::make_shared<std::vector<std::string>>();
-        loadShaders();
+
+        loadShaders(true);
     }
 
     void Manager::doPostInit() {
         return;
     }
 
-    void Manager::loadShaders() {
+    void Manager::loadShaders(bool clear) {
         core::configManager.acquire();
         std::string resDir = core::configManager.conf["resourcesDirectory"];
         core::configManager.release();
 
         std::string shaderDir = resDir + "/shaders/audio";
 
+        flog::info("Audio Analyzer: loading shaders at \"{}\"", shaderDir);
+
         if (!std::filesystem::is_directory(shaderDir)) {
             flog::error("Failed to load shaders: shader directory at \"{}\" does not exist or is not a directory", shaderDir);
             return;
         }
 
-        m_shaders->clear();
-        m_shaderCategories->clear();
+        std::unique_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
+
+        if (clear) {
+            m_shaders->clear();
+            m_shaderCategories->clear();
+        }
 
         for (const auto& dir : std::filesystem::directory_iterator(shaderDir)) {
             std::string category = dir.path().filename().generic_string();
-            m_shaderCategories->push_back(category);
+            if (std::find(m_shaderCategories->begin(), m_shaderCategories->end(), category) == m_shaderCategories->end()) {
+                m_shaderCategories->push_back(category);
+            }
 
             for (const auto& subDir : std::filesystem::directory_iterator(dir)) {
                 std::string shaderDirPath = subDir.path().generic_string();
                 std::string shaderFilePath = shaderDirPath + "/" + shader_fileName;
                 std::string shaderInfoFilePath = shaderDirPath + "/" + shader_info_fileName;
 
-                flog::info("Loading shader in directory \"{}\"...", shaderDirPath);
+                flog::info("Loading shader in directory \"{}\"", shaderDirPath);
 
                 if (!std::filesystem::is_regular_file(shaderFilePath)) {
                     flog::error("Failed to load shader in directory \"{}\": no shader file", shaderDirPath);
@@ -1228,6 +1244,18 @@ namespace audio_analyzer {
                 }
 
                 std::shared_ptr<Shader> shader = std::make_shared<Shader>();
+
+                // Find existing shader
+                for (auto& entry : *m_shaders) {
+                    if (entry->name == data["name"] && entry->category == category) {
+                        entry->description = data["description"];
+                        if (!entry->shader.load(shaderFile)) {
+                            flog::error("Failed to load shader: shader program could not be loaded");
+                        }
+                        goto shaderLoaded;
+                    }
+                }
+
                 shader->name = data["name"];
                 shader->description = data["description"];
                 shader->category = category;
@@ -1236,6 +1264,8 @@ namespace audio_analyzer {
                 } else {
                     m_shaders->push_back(shader);
                 }
+
+                shaderLoaded:
 
                 fclose(shaderFile);
             }
@@ -1246,7 +1276,7 @@ namespace audio_analyzer {
         std::shared_ptr<Analyzer> analyzer = std::make_shared<Analyzer>();
         analyzer->init();
         analyzer->initColorMaps(m_colorMaps);
-        analyzer->initShaders(m_shaders);
+        analyzer->initShaders(m_shaders, m_shaderMutex);
         analyzer->initDisplayBuffers(240000);
         analyzer->start();
         m_analyzers.push_back(analyzer);
@@ -1258,6 +1288,12 @@ namespace audio_analyzer {
 
             if (ImGui::Button("Add Analyzer")) {
                 addAnalyzer();
+            }
+
+            ImGui::SameLine();
+
+            if (ImGui::Button("Reload Shaders")) {
+                loadShaders(false);
             }
 
             for (int i = 0; i < m_analyzers.size(); i++) {

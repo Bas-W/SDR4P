@@ -149,7 +149,7 @@ namespace audio_analyzer {
         void initDisplayBuffers(size_t waveformBufSize, size_t waterfallBinCount = fftWaterfallBinCount_default);
         void freeDisplayBuffers();
 
-        void initShaders(const std::shared_ptr<std::vector<std::shared_ptr<Shader>>>& shaders);
+        void initShaders(const std::shared_ptr<std::vector<std::shared_ptr<Shader>>>& shaders, const std::shared_ptr<std::shared_mutex>& shaderMutex);
         void setWaveformDispTexParams(uint width, uint height);
         void setFftDispTexParams(uint width, uint height);
         void setWfDispTexParams(uint width, uint height);
@@ -168,6 +168,7 @@ namespace audio_analyzer {
         std::mutex m_mutex;
         std::mutex m_displayBufMutex;
 
+        std::shared_ptr<std::shared_mutex> m_shaderMutex;
         std::shared_ptr<std::vector<std::shared_ptr<Shader>>> m_shaders;
 
         std::shared_ptr<std::map<std::string, colormaps::Map>> m_colorMaps;
@@ -283,13 +284,15 @@ namespace audio_analyzer {
 
         void doPostInit();
 
-        void loadShaders();
+        void loadShaders(bool clear = false);
 
         void addAnalyzer();
 
         void draw();
 
     private:
+        std::shared_ptr<std::shared_mutex> m_shaderMutex;
+
         std::vector<std::shared_ptr<Analyzer>> m_analyzers;
         std::shared_ptr<OptionList<std::string, std::string>> m_audioStreams;
         std::shared_ptr<std::vector<std::shared_ptr<Shader>>> m_shaders;
