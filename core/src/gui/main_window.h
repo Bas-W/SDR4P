@@ -16,8 +16,14 @@
 
 #ifdef __ANDROID__
 const int mainWindow_defaultMenuWidth = 600;
+const int mainWindow_defaultDataPanelHeight = 200;
+const int mainWindow_minMenuWidth = 500;
+const int mainWindow_minDataPanelHeight = 100;
 #else
 const int mainWindow_defaultMenuWidth = 300;
+const int mainWindow_defaultDataPanelHeight = 300;
+const int mainWindow_minMenuWidth = 250;
+const int mainWindow_minDataPanelHeight = 150;
 #endif
 
 class MainWindow {
@@ -65,17 +71,24 @@ private:
     std::string sourceName = "";
     int menuWidthLeft = mainWindow_defaultMenuWidth;
     int menuWidthRight = mainWindow_defaultMenuWidth;
+    int audioAnalyzerHeight = mainWindow_defaultDataPanelHeight;
     bool grabbingMenuLeft = false;
     bool grabbingMenuRight = false;
+    bool grabbingWaterfallBottom = false;
     bool hoveringMenuLeft = false;
     bool hoveringMenuRight = false;
+    bool hoveringWaterfallBottom = false;
     bool hoveringNearMenuLeft = false;
     bool hoveringNearMenuRight = false;
+    bool hoveringNearWaterfallBottom = false;
     bool showMenuLeft = true;
     bool showMenuRight = false;
+    bool showAudioAnalyzer = true;
     int newWidthLeft = 300;
     int newWidthRight = 300;
-    int fftHeight = 300;
+    int newAudioAnalyzerHeight = 300;
+    int fftHeight = mainWindow_defaultDataPanelHeight;
+    float waterfallWidth = 0;
     int tuningMode = tuner::TUNER_MODE_NORMAL;
     dsp::stream<dsp::complex_t> dummyStream;
     bool demoWindow = false;

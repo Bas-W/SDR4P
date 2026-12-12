@@ -350,7 +350,7 @@ namespace ImGui {
             ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
             newFFTAreaHeight = mousePos.y - widgetPos.y;
             newFFTAreaHeight = std::clamp<float>(newFFTAreaHeight, 150, widgetSize.y - 50);
-            ImGui::GetForegroundDrawList()->AddLine(ImVec2(widgetPos.x, newFFTAreaHeight + widgetPos.y), ImVec2(widgetEndPos.x, newFFTAreaHeight + widgetPos.y),
+            ImGui::GetForegroundDrawList()->AddLine(ImVec2(widgetPos.x + 1, newFFTAreaHeight + widgetPos.y), ImVec2(widgetEndPos.x, newFFTAreaHeight + widgetPos.y),
                                                     ImGui::GetColorU32(ImGuiCol_SeparatorActive), style::uiScale);
             return;
         }
@@ -749,13 +749,14 @@ namespace ImGui {
         }
         else {
             fftHeight = widgetSize.y - (50.0f * style::uiScale);
+            waterfallHeight = 0.0f;
         }
         dataWidth = widgetSize.x - (60.0f * style::uiScale);
 
         if (waterfallVisible) {
             // Raw FFT resize
             fftLines = std::min<int>(fftLines, waterfallHeight) - 1;
-            if (rawFFTs != NULL) {
+            if (rawFFTs != NULL && fftLines > 0) {
                 if (currentFFTLine != 0) {
                     float* tempWF = new float[currentFFTLine * rawFFTSize];
                     int moveCount = lastWaterfallHeight - currentFFTLine;

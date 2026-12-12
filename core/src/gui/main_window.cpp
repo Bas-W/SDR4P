@@ -467,21 +467,23 @@ void MainWindow::draw() {
     if (bandplanmenu::wasExplorerOpen() && bandplanmenu::wasExplorerHovered()) {
         goto waterfallLocked;
     }
+    if (hoveringMenuLeft | hoveringMenuRight | hoveringWaterfallBottom) {
+        goto waterfallLocked;
+    }
     lockWaterfallControls = false;
     goto waterfallUnlocked;
-    waterfallLocked:
+waterfallLocked:
     lockWaterfallControls = true;
-    waterfallUnlocked:
+waterfallUnlocked:
 
     // Handle menu resize
     ImVec2 mousePos = ImGui::GetMousePos();
-    ImGuiStyle& style = ImGui::GetStyle();
-    if (!lockWaterfallControls && showMenuLeft) {
-        bool click = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-        bool down = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    bool click = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+    bool down = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    if (showMenuLeft) {
         if (grabbingMenuLeft) {
             newWidthLeft = mousePos.x;
-            newWidthLeft = std::clamp<float>(newWidthLeft, 250, ImGui::GetWindowContentRegionMax().x - 250);
+            newWidthLeft = std::clamp<float>(newWidthLeft, mainWindow_minMenuWidth, ImGui::GetWindowContentRegionMax().x - mainWindow_minMenuWidth);
         }
         hoveringNearMenuLeft = mousePos.x >= newWidthLeft - edgeHoverNearMargin && mousePos.x <= newWidthLeft + edgeHoverNearMargin && mousePos.y > ImGui::GetCursorPosY();
         if (mousePos.x >= newWidthLeft - edgeDragMargin && mousePos.x <= newWidthLeft + edgeDragMargin && mousePos.y > ImGui::GetCursorPosY()) {
@@ -501,12 +503,10 @@ void MainWindow::draw() {
             core::configManager.release(true);
         }
     }
-    if (!lockWaterfallControls && showMenuRight) {
-        bool click = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-        bool down = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    if (showMenuRight) {
         if (grabbingMenuRight) {
             newWidthRight = ImGui::GetWindowContentRegionMax().x - mousePos.x;
-            newWidthRight = std::clamp<float>(newWidthRight, 250, ImGui::GetWindowContentRegionMax().x - 250);
+            newWidthRight = std::clamp<float>(newWidthRight, mainWindow_minMenuWidth, ImGui::GetWindowContentRegionMax().x - mainWindow_minMenuWidth);
         }
         hoveringNearMenuRight = mousePos.x >= ImGui::GetWindowContentRegionMax().x - newWidthRight - edgeHoverNearMargin && mousePos.x <= ImGui::GetWindowContentRegionMax().x - newWidthRight + edgeHoverNearMargin && mousePos.y > ImGui::GetCursorPosY();
         if (mousePos.x >= ImGui::GetWindowContentRegionMax().x - newWidthRight - edgeDragMargin && mousePos.x <= ImGui::GetWindowContentRegionMax().x - newWidthRight + edgeDragMargin && mousePos.y > ImGui::GetCursorPosY()) {
@@ -526,6 +526,29 @@ void MainWindow::draw() {
             core::configManager.release(true);
         }
     }
+    if (showAudioAnalyzer) {
+        if (grabbingWaterfallBottom) {
+            newAudioAnalyzerHeight = ImGui::GetWindowContentRegionMax().y - mousePos.y;
+            newAudioAnalyzerHeight = std::clamp<float>(newAudioAnalyzerHeight, mainWindow_minDataPanelHeight, ImGui::GetWindowContentRegionMax().x - mainWindow_minDataPanelHeight);
+        }
+        hoveringNearWaterfallBottom = mousePos.y >= ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - edgeHoverNearMargin && mousePos.y <= ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight + edgeHoverNearMargin && mousePos.x > ImGui::GetCursorPosX() && mousePos.x < ImGui::GetWindowContentRegionMax().x;
+        if (mousePos.y >= ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - edgeDragMargin && mousePos.y <= ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight + edgeDragMargin && mousePos.x > ImGui::GetCursorPosX() && mousePos.x < ImGui::GetWindowContentRegionMax().x) {
+            hoveringWaterfallBottom = true;
+            if (click) {
+                grabbingWaterfallBottom = true;
+            }
+        }
+        else {
+            hoveringWaterfallBottom = false;
+        }
+        if (!down && grabbingWaterfallBottom) {
+            grabbingWaterfallBottom = false;
+            audioAnalyzerHeight = newAudioAnalyzerHeight;
+            core::configManager.acquire();
+            core::configManager.conf["audioAnalyzerHeight"] = audioAnalyzerHeight;
+            core::configManager.release(true);
+        }
+    }
 
     // Separators
     if (hoveringNearMenuLeft) {
@@ -540,11 +563,20 @@ void MainWindow::draw() {
             ImVec2(ImGui::GetWindowContentRegionMax().x - newWidthRight, ImGui::GetWindowContentRegionMax().y),
             ImGui::GetColorU32(grabbingMenuRight || hoveringMenuRight ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator));
     }
+    if (hoveringNearWaterfallBottom) {
+        ImGui::GetForegroundDrawList()->AddLine(
+            ImVec2(newWidthLeft + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().ChildBorderSize, ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize),
+            ImVec2(newWidthLeft + ImGui::GetStyle().ItemSpacing.x - ImGui::GetStyle().ChildBorderSize * 2 + waterfallWidth, ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize),
+            ImGui::GetColorU32(grabbingWaterfallBottom || hoveringWaterfallBottom ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator));
+    }
 
     // Cursor
     if (hoveringMenuLeft || hoveringMenuRight) {
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
-    } else {
+    } else if (hoveringWaterfallBottom) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+    }
+    else {
         ImGui::SetMouseCursor(ImGuiMouseCursor_Arrow);
     }
 
@@ -570,7 +602,8 @@ void MainWindow::draw() {
         float buttonImgWidth = buttonWidth_normal - buttonPadding * 2;
         if (showMenuLeft) {
             ImGui::SetCursorPosX(windowSize.x - buttonWidth_normal - ImGui::GetStyle().WindowPadding.x);
-        } else {
+        }
+        else {
             ImGui::SetCursorPosX(windowSize.x / 2.0f - buttonWidth_normal / 2.0f);
         }
         if (ImGui::ImageButton(showMenuLeft ? icons::LEFT_PANEL_CLOSE : icons::LEFT_PANEL_OPEN, ImVec2(buttonImgWidth, buttonImgWidth), ImVec2(0, 0), ImVec2(1, 1), buttonPadding, ImVec4(0, 0, 0, 0), textCol)) {
@@ -656,12 +689,12 @@ void MainWindow::draw() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::BeginChild("Center Panel", ImVec2(0, 0), true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
-    float waterfallWidth = ImGui::GetWindowSize().x - narrowPanelWidth + windowPadding * 2 + ImGui::GetStyle().ChildBorderSize * 2;
+    waterfallWidth = ImGui::GetWindowSize().x - narrowPanelWidth + windowPadding * 2 + ImGui::GetStyle().ChildBorderSize * 2;
 
     ImGui::Columns(2, "CenterPanelColumns", false);
     ImGui::SetColumnWidth(0, waterfallWidth);
 
-    float waterfallHeight = ImGui::GetContentRegionAvail().y * 0.7f;
+    float waterfallHeight = showAudioAnalyzer ? ImGui::GetWindowContentRegionMax().y - audioAnalyzerHeight : 0;
     ImGui::SetCursorPosX(-ImGui::GetStyle().ChildBorderSize);
     ImGui::BeginChild("Waterfall", ImVec2(waterfallWidth, waterfallHeight));
 
@@ -681,10 +714,10 @@ void MainWindow::draw() {
 
     ImGui::NextColumn();
 
-    //ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(50, 50, 250, 255));
+    // ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(50, 50, 250, 255));
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() - ImGui::GetStyle().ChildBorderSize * 3); // Don't know if this offset is correct, but it works
     ImGui::SetCursorPosY(ImGui::GetStyle().WindowPadding.y);
-    if (ImGui::BeginChild("WaterfallControls", ImVec2(0, waterfallHeight), false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+    if (ImGui::BeginChild("WaterfallControls", ImVec2(0, 0), false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
         ImVec2 windowSize = ImGui::GetWindowSize();
 
         ImGui::PushID(ImGui::GetID("sdrpp_bandplanExpl_btn"));
@@ -752,7 +785,7 @@ void MainWindow::draw() {
         }
     }
     ImGui::EndChild();
-    //ImGui::PopStyleColor();
+    // ImGui::PopStyleColor();
 
     ImGui::EndColumns();
     ImGui::PopStyleVar(); // cellpadding
