@@ -125,12 +125,12 @@ bool ThemeManager::applyTheme(std::string name) {
 
     auto& style = ImGui::GetStyle();
 
-    style.WindowRounding = 5.0f;
-    style.ChildRounding = 5.0f;
-    style.FrameRounding = 3.0f;
+    style.WindowRounding = 1.5f;
+    style.ChildRounding = 1.5f;
+    style.FrameRounding = 1.5f;
     style.GrabRounding = 1.5f;
-    style.PopupRounding = 5.0f;
-    style.ScrollbarRounding = 3.0f;
+    style.PopupRounding = 3.0f;
+    style.ScrollbarRounding = 1.5f;
 #ifdef __ANDROID__
     style.ScrollbarSize = 20.0f;
 #endif
