@@ -190,6 +190,7 @@ void MainWindow::init() {
     displaymenu::init();
     vfo_color_menu::init();
     module_manager_menu::init();
+    gui::audioAnalyzer.init();
 
     // TODO for 0.2.5
     // Fix gain not updated on startup, soapysdr
@@ -250,6 +251,7 @@ void MainWindow::init() {
     initComplete = true;
 
     core::moduleManager.doPostInitAll();
+    gui::audioAnalyzer.doPostInit();
 }
 
 float* MainWindow::acquireFFTBuffer(void* ctx) {
@@ -634,10 +636,16 @@ void MainWindow::draw() {
     // Center Column
     ImGui::NextColumn();
 
-    ImGui::BeginChild("Waterfall");
+    ImGui::BeginChild("Waterfall", ImVec2(0, -(ImGui::GetContentRegionAvail().y / 3.0f)));
 
     // @TODO: add bottom toolbar?
     gui::waterfall.draw();
+
+    ImGui::EndChild();
+
+    ImGui::BeginChild("Audio Analyzer");
+
+    gui::audioAnalyzer.draw();
 
     ImGui::EndChild();
 

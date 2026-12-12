@@ -15,6 +15,7 @@
 #include <gui/menus/theme.h>
 #include <backend.h>
 #include "Tracy.hpp"
+#include <implot.h>
 
 #define STB_IMAGE_RESIZE_IMPLEMENTATION
 
@@ -414,6 +415,7 @@ int sdrpp_main(int argc, char* argv[]) {
     // On android, none of this shutdown should happen due to the way the UI works
 #ifndef __ANDROID__
     // Shut down all modules
+    gui::audioAnalyzer.end();
     for (auto& [name, mod] : core::moduleManager.modules) {
         mod.end();
     }

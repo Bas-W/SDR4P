@@ -1,0 +1,251 @@
+#include "audio_analyzer_graphics.h"
+#include "Tracy.hpp"
+
+namespace audio_analyzer_gfx {
+
+    GLuint initTexture2D() {
+        ZoneScoped;
+
+        GLuint texture = 0;
+
+        glGenTextures(1, &texture);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindTexture(GL_TEXTURE_2D, 0);
+
+        return texture;
+    }
+
+    GLuint initGpuBuf() {
+        ZoneScoped;
+
+        GLuint buf = 0;
+
+        glGenBuffers(1, &buf);
+        glBindBuffer(GL_ARRAY_BUFFER, buf);
+        glBufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_DYNAMIC_DRAW);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+        return buf;
+    }
+
+    void setTexture2DParams(const GLuint texture, const uint width, const uint height) {
+        ZoneScoped;
+
+        if (!texture) return;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA8,
+            static_cast<int>(width),
+            static_cast<int>(height),
+            0,
+            GL_RGB,
+            GL_UNSIGNED_BYTE,
+            nullptr
+        );
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+
+    /** Set GPU buffer parameters
+     *
+     * @param buf Buffer ID
+     * @param size Size in bytes
+     */
+    void setGpuBufParams(GLuint buf, uint size) {
+        ZoneScoped;
+
+        if (!buf) return;
+        glBindBuffer(GL_ARRAY_BUFFER, buf);
+        glBufferData(GL_ARRAY_BUFFER, size, nullptr, GL_DYNAMIC_DRAW);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+    }
+
+    void freeTexture2D(GLuint* texture) {
+        ZoneScoped;
+
+        if (!texture) return;
+
+        if (*texture != 0) {
+            glDeleteTextures(1, texture);
+            *texture = 0;
+        }
+    }
+
+    void freeGpuBuf(GLuint* buf) {
+        ZoneScoped;
+
+        if (!buf) return;
+
+        if (*buf != 0) {
+            glDeleteBuffers(1, buf);
+            *buf = 0;
+        }
+    }
+
+    /** Renders audio waveform
+     *
+     * Renders an audio waveform based on the provided sample data, using a shader.
+     *
+     * @param data Pointer to the sample data
+     * @param dataBuffer ID of the Opengl buffer for the sample data
+     * @param size Size of sample data buffer (# of samples)
+     * @param params Parameters for shader handling
+     * @param shaderInp Input (settings) to pass to the shader
+     */
+    void drawWaveForm(const float* data, GLuint dataBuffer, const size_t size, const ComputeShaderParams& params, const WaveformShaderInput& shaderInp) {
+        ZoneScoped;
+
+        if (!data || !size || !dataBuffer || !params.texture || !params.shader) {
+            return;
+        }
+
+        glUseProgram(params.shader);
+
+        glUniform1i(glGetUniformLocation(params.shader, "sampleCount"), static_cast<GLint>(size));
+        glUniform1f(glGetUniformLocation(params.shader, "minVal"), shaderInp.minVal);
+        glUniform1f(glGetUniformLocation(params.shader, "maxVal"), shaderInp.maxVal);
+        glUniform1f(glGetUniformLocation(params.shader, "overlapRatio"), shaderInp.overlap);
+
+        glBindTexture(GL_TEXTURE_2D, params.texture);
+        glBindImageTexture(
+            0,
+            params.texture,
+            0,
+            GL_FALSE,
+            0,
+            GL_WRITE_ONLY,
+            GL_RGBA8
+            );
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, dataBuffer);
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, size * sizeof(float), data);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, dataBuffer);
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+        int groupsX = (params.textureSize_x + params.workGroupSize_x - 1) / params.workGroupSize_x;
+        int groupsY = (params.textureSize_y + params.workGroupSize_y - 1) / params.workGroupSize_y;
+        int groupsZ = 1;
+
+        glDispatchCompute(groupsX, groupsY, groupsZ);
+        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+    }
+
+    /** Renders audio fft
+     *
+     * Renders an audio fft based on the provided sample data, using a shader.
+     *
+     * @param data Pointer to the sample data
+     * @param holdData Pointer to the peak hold data
+     * @param dataBuffer ID of the Opengl buffer for the sample data
+     * @param holdDataBuffer ID of the Opengl buffer for the peak hold data
+     * @param size Size of sample data buffer (# of samples)
+     * @param params Parameters for shader handling
+     * @param shaderInp Input (settings) to pass to the shader
+     */
+
+    void drawFft(const float* data, const float* holdData, GLuint dataBuffer, GLuint holdDataBuffer, size_t size, const ComputeShaderParams& params, const fftShaderInput& shaderInp) {
+        ZoneScoped;
+
+        if (!data || !holdData || !dataBuffer || !holdDataBuffer || !size || !params.texture || !params.shader) {
+            return;
+        }
+
+        glUseProgram(params.shader);
+
+        glUniform1i(glGetUniformLocation(params.shader, "sampleCount"), static_cast<GLint>(size));
+        glUniform1f(glGetUniformLocation(params.shader, "minVal"), shaderInp.minVal);
+        glUniform1f(glGetUniformLocation(params.shader, "maxVal"), shaderInp.maxVal);
+
+        glBindTexture(GL_TEXTURE_2D, params.texture);
+        glBindImageTexture(
+            0,
+            params.texture,
+            0,
+            GL_FALSE,
+            0,
+            GL_WRITE_ONLY,
+            GL_RGBA8
+            );
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, dataBuffer);
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, size * sizeof(float), data);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, dataBuffer);
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, holdDataBuffer);
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, size * sizeof(float), holdData);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, holdDataBuffer);
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+        int groupsX = (params.textureSize_x + params.workGroupSize_x - 1) / params.workGroupSize_x;
+        int groupsY = (params.textureSize_y + params.workGroupSize_y - 1) / params.workGroupSize_y;
+        int groupsZ = 1;
+
+        glDispatchCompute(groupsX, groupsY, groupsZ);
+        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+    }
+
+    /** Renders audio waterfall
+     *
+     * Renders a frequency domain waterfall display based on the provided sample data, using a shader.
+     *
+     * @param data Pointer to the sample data
+     * @param colorMapData Pointer to the color map to be used
+     * @param dataBuffer ID of the OpenGL buffer for the sample data
+     * @param colorMapBuffer ID of the OpenGL buffer for the color map
+     * @param size Size of sample data buffer (# of samples)
+     * @param rowSize # of samples per waterfall row (should equal fft binsize)
+     * @param colorMapSize # of elements in the color map
+     * @param params Parameters for shader handling
+     * @param shaderInp Input (settings) to pass to the shader
+     */
+
+    void drawWf(const float* data, const uint32_t* colorMapData, GLuint dataBuffer, GLuint colorMapBuffer, size_t size, size_t rowSize, size_t colorMapSize, const ComputeShaderParams& params, const wfShaderInput& shaderInp) {
+        ZoneScoped;
+
+        if (!data || !dataBuffer || !size || !params.texture || !params.shader) {
+            return;
+        }
+
+        glUseProgram(params.shader);
+
+        glUniform1i(glGetUniformLocation(params.shader, "rows"), static_cast<GLint>(size / rowSize));
+        glUniform1i(glGetUniformLocation(params.shader, "rowSize"), static_cast<GLint>(rowSize));
+        glUniform1i(glGetUniformLocation(params.shader, "colorMapSize"), static_cast<GLint>(colorMapSize));
+        glUniform1f(glGetUniformLocation(params.shader, "minVal"), shaderInp.minVal);
+        glUniform1f(glGetUniformLocation(params.shader, "maxVal"), shaderInp.maxVal);
+
+        glBindTexture(GL_TEXTURE_2D, params.texture);
+        glBindImageTexture(
+            0,
+            params.texture,
+            0,
+            GL_FALSE,
+            0,
+            GL_WRITE_ONLY,
+            GL_RGBA8
+            );
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, dataBuffer);
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, size * sizeof(float), data);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, dataBuffer);
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, colorMapBuffer);
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, colorMapSize * sizeof(uint32_t), colorMapData);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, colorMapBuffer);
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+        int groupsX = (params.textureSize_x + params.workGroupSize_x - 1) / params.workGroupSize_x;
+        int groupsY = (params.textureSize_y + params.workGroupSize_y - 1) / params.workGroupSize_y;
+        int groupsZ = 1;
+
+        glDispatchCompute(groupsX, groupsY, groupsZ);
+        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+    }
+}

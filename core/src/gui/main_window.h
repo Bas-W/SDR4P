@@ -1,4 +1,7 @@
 #pragma once
+#include "widgets/audio_analyzer.h"
+
+
 #include <fftw3.h>
 #include <dsp/types.h>
 #include <dsp/stream.h>
@@ -7,6 +10,7 @@
 #include <utils/event.h>
 #include <mutex>
 #include <gui/tuner.h>
+#include <utils/ring_buffer.h>
 
 #define WINDOW_FLAGS ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBackground
 
