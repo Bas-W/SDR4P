@@ -470,6 +470,9 @@ void MainWindow::draw() {
     if (hoveringMenuLeft | hoveringMenuRight | hoveringWaterfallBottom) {
         goto waterfallLocked;
     }
+    if (grabbingMenuLeft | grabbingMenuRight | grabbingWaterfallBottom) {
+        goto waterfallLocked;
+    }
     lockWaterfallControls = false;
     goto waterfallUnlocked;
 waterfallLocked:
@@ -480,13 +483,21 @@ waterfallUnlocked:
     ImVec2 mousePos = ImGui::GetMousePos();
     bool click = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
     bool down = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+
+    ImVec2 dividerVLeftP0(newWidthLeft, ImGui::GetCursorPosY());
+    ImVec2 dividerVLeftP1(newWidthLeft, ImGui::GetWindowContentRegionMax().y);
+    ImVec2 dividerVRightP0(ImGui::GetWindowContentRegionMax().x - newWidthRight, ImGui::GetCursorPosY());
+    ImVec2 dividerVRightP1(ImGui::GetWindowContentRegionMax().x - newWidthRight, ImGui::GetWindowContentRegionMax().y);
+    ImVec2 dividerHBottomP0(newWidthLeft + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().ChildBorderSize, ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize);
+    ImVec2 dividerHBottomP1(newWidthLeft + ImGui::GetStyle().ItemSpacing.x - ImGui::GetStyle().ChildBorderSize * 2 + waterfallWidth, ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize);
+
     if (showMenuLeft) {
         if (grabbingMenuLeft) {
             newWidthLeft = mousePos.x;
             newWidthLeft = std::clamp<float>(newWidthLeft, mainWindow_minMenuWidth, ImGui::GetWindowContentRegionMax().x - mainWindow_minMenuWidth);
         }
-        hoveringNearMenuLeft = mousePos.x >= newWidthLeft - edgeHoverNearMargin && mousePos.x <= newWidthLeft + edgeHoverNearMargin && mousePos.y > ImGui::GetCursorPosY();
-        if (mousePos.x >= newWidthLeft - edgeDragMargin && mousePos.x <= newWidthLeft + edgeDragMargin && mousePos.y > ImGui::GetCursorPosY()) {
+        hoveringNearMenuLeft = mousePos.x >= dividerVLeftP0.x - edgeHoverNearMargin && mousePos.x <= dividerVLeftP0.x + edgeHoverNearMargin && mousePos.y > dividerVLeftP0.y && mousePos.y < dividerVLeftP1.y;
+        if (mousePos.x >= dividerVLeftP0.x - edgeDragMargin && mousePos.x <= dividerVLeftP0.x + edgeDragMargin && mousePos.y > dividerVLeftP0.y && mousePos.y < dividerVLeftP1.y) {
             hoveringMenuLeft = true;
             if (click) {
                 grabbingMenuLeft = true;
@@ -508,8 +519,8 @@ waterfallUnlocked:
             newWidthRight = ImGui::GetWindowContentRegionMax().x - mousePos.x;
             newWidthRight = std::clamp<float>(newWidthRight, mainWindow_minMenuWidth, ImGui::GetWindowContentRegionMax().x - mainWindow_minMenuWidth);
         }
-        hoveringNearMenuRight = mousePos.x >= ImGui::GetWindowContentRegionMax().x - newWidthRight - edgeHoverNearMargin && mousePos.x <= ImGui::GetWindowContentRegionMax().x - newWidthRight + edgeHoverNearMargin && mousePos.y > ImGui::GetCursorPosY();
-        if (mousePos.x >= ImGui::GetWindowContentRegionMax().x - newWidthRight - edgeDragMargin && mousePos.x <= ImGui::GetWindowContentRegionMax().x - newWidthRight + edgeDragMargin && mousePos.y > ImGui::GetCursorPosY()) {
+        hoveringNearMenuRight = mousePos.x >= dividerVRightP0.x - edgeHoverNearMargin && mousePos.x <= dividerVRightP0.x + edgeHoverNearMargin && mousePos.y > dividerVRightP0.y && mousePos.y < dividerVRightP1.y;
+        if (mousePos.x >= dividerVRightP0.x - edgeDragMargin && mousePos.x <= dividerVRightP0.x + edgeDragMargin && mousePos.y > dividerVRightP0.y && mousePos.y < dividerVRightP1.y) {
             hoveringMenuRight = true;
             if (click) {
                 grabbingMenuRight = true;
@@ -531,8 +542,8 @@ waterfallUnlocked:
             newAudioAnalyzerHeight = ImGui::GetWindowContentRegionMax().y - mousePos.y;
             newAudioAnalyzerHeight = std::clamp<float>(newAudioAnalyzerHeight, mainWindow_minDataPanelHeight, ImGui::GetWindowContentRegionMax().x - mainWindow_minDataPanelHeight);
         }
-        hoveringNearWaterfallBottom = mousePos.y >= ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - edgeHoverNearMargin && mousePos.y <= ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight + edgeHoverNearMargin && mousePos.x > ImGui::GetCursorPosX() && mousePos.x < ImGui::GetWindowContentRegionMax().x;
-        if (mousePos.y >= ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - edgeDragMargin && mousePos.y <= ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight + edgeDragMargin && mousePos.x > ImGui::GetCursorPosX() && mousePos.x < ImGui::GetWindowContentRegionMax().x) {
+        hoveringNearWaterfallBottom = mousePos.y >= dividerHBottomP0.y - edgeHoverNearMargin && mousePos.y <= dividerHBottomP0.y + edgeHoverNearMargin && mousePos.x > dividerHBottomP0.x && mousePos.x < dividerHBottomP1.x;
+        if (mousePos.y >= dividerHBottomP0.y - edgeDragMargin && mousePos.y <= dividerHBottomP0.y + edgeDragMargin && mousePos.x > dividerHBottomP0.x && mousePos.x < dividerHBottomP1.x) {
             hoveringWaterfallBottom = true;
             if (click) {
                 grabbingWaterfallBottom = true;
@@ -553,20 +564,20 @@ waterfallUnlocked:
     // Separators
     if (hoveringNearMenuLeft) {
         ImGui::GetForegroundDrawList()->AddLine(
-            ImVec2(newWidthLeft, ImGui::GetCursorPosY()),
-            ImVec2(newWidthLeft, ImGui::GetWindowContentRegionMax().y),
+            dividerVLeftP0,
+            dividerVLeftP1,
             ImGui::GetColorU32(grabbingMenuLeft || hoveringMenuLeft ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator));
     }
     if (hoveringNearMenuRight) {
         ImGui::GetForegroundDrawList()->AddLine(
-            ImVec2(ImGui::GetWindowContentRegionMax().x - newWidthRight, ImGui::GetCursorPosY()),
-            ImVec2(ImGui::GetWindowContentRegionMax().x - newWidthRight, ImGui::GetWindowContentRegionMax().y),
+            dividerVRightP0,
+            dividerVRightP1,
             ImGui::GetColorU32(grabbingMenuRight || hoveringMenuRight ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator));
     }
     if (hoveringNearWaterfallBottom) {
         ImGui::GetForegroundDrawList()->AddLine(
-            ImVec2(newWidthLeft + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().ChildBorderSize, ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize),
-            ImVec2(newWidthLeft + ImGui::GetStyle().ItemSpacing.x - ImGui::GetStyle().ChildBorderSize * 2 + waterfallWidth, ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize),
+            dividerHBottomP0,
+            dividerHBottomP1,
             ImGui::GetColorU32(grabbingWaterfallBottom || hoveringWaterfallBottom ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator));
     }
 
