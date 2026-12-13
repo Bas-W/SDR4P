@@ -461,10 +461,7 @@ void MainWindow::draw() {
     if (showCredits) {
         goto waterfallLocked;
     }
-    if (bandplanmenu::isExplorerOpen() && bandplanmenu::isExplorerHovered()) {
-        goto waterfallLocked;
-    }
-    if (bandplanmenu::wasExplorerOpen() && bandplanmenu::wasExplorerHovered()) {
+    if ((bandplanmenu::isExplorerOpen() || bandplanmenu::wasExplorerOpen()) && (bandplanmenu::isExplorerHovered() || bandplanmenu::wasExplorerHovered())) {
         goto waterfallLocked;
     }
     if (hoveringMenuLeft | hoveringMenuRight | hoveringWaterfallBottom) {
