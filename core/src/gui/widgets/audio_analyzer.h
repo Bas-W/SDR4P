@@ -30,8 +30,8 @@ namespace audio_analyzer {
     constexpr uint32_t fftFreqRate_default = 25;
     constexpr uint32_t fftWaterfallBinCount_default = 256;
 
-    constexpr uint waveformDisp_display_size_min = 32;
-    constexpr uint waveformDisp_display_size_max = 4096;
+    constexpr uint32_t waveformDisp_display_size_min = 32;
+    constexpr uint32_t waveformDisp_display_size_max = 4096;
     constexpr uint32_t waveformDisp_display_width_default = 1024;
     constexpr uint32_t waveformDisp_display_height_default = 512;
     constexpr uint32_t waveformDisp_shader_workgroup_width_default = 1;
@@ -56,7 +56,7 @@ namespace audio_analyzer {
 
     constexpr float fftDisp_hold_decay_rate_default = 0.05f; // [DB / ms]
     constexpr float fftDisp_hold_decay_delay_default = 500.0f; // [ms]
-    constexpr uint fftDisp_smoothing_rate_default = 5;
+    constexpr uint32_t fftDisp_smoothing_rate_default = 5;
 
     enum DisplayMode {
         DisplayMode_lin,
@@ -152,9 +152,9 @@ namespace audio_analyzer {
         void freeDisplayBuffers();
 
         void initShaders(const std::shared_ptr<std::vector<std::shared_ptr<Shader>>>& shaders, const std::shared_ptr<std::shared_mutex>& shaderMutex);
-        void setWaveformDispTexParams(uint width, uint height);
-        void setFftDispTexParams(uint width, uint height);
-        void setWfDispTexParams(uint width, uint height);
+        void setWaveformDispTexParams(uint32_t width, uint32_t height);
+        void setFftDispTexParams(uint32_t width, uint32_t height);
+        void setWfDispTexParams(uint32_t width, uint32_t height);
 
         void start();
         void stop();
@@ -192,21 +192,21 @@ namespace audio_analyzer {
 
         std::atomic<float> m_fftHoldDecayRate = fftDisp_hold_decay_rate_default;
         std::atomic<float> m_fftHoldDecayDelay = fftDisp_hold_decay_delay_default;
-        uint m_fftSmoothingRate = fftDisp_smoothing_rate_default;
+        uint32_t m_fftSmoothingRate = fftDisp_smoothing_rate_default;
 
-        uint m_waveformDispWidth = waveformDisp_display_width_default;
-        uint m_waveformDispHeight = waveformDisp_display_height_default;
-        uint m_fftDispWidth = fftDisp_display_width_default;
-        uint m_fftDispHeight = fftDisp_display_height_default;
-        uint m_wfDispWidth = wfDisp_display_width_default;
-        uint m_wfDispHeight = wfDisp_display_height_default;
+        uint32_t m_waveformDispWidth = waveformDisp_display_width_default;
+        uint32_t m_waveformDispHeight = waveformDisp_display_height_default;
+        uint32_t m_fftDispWidth = fftDisp_display_width_default;
+        uint32_t m_fftDispHeight = fftDisp_display_height_default;
+        uint32_t m_wfDispWidth = wfDisp_display_width_default;
+        uint32_t m_wfDispHeight = wfDisp_display_height_default;
 
-        uint m_waveformWorkGroupWidth = waveformDisp_shader_workgroup_width_default;
-        uint m_waveformWorkGroupHeight = waveformDisp_shader_workgroup_height_default;
-        uint m_fftWorkGroupWidth = fftDisp_shader_workgroup_width_default;
-        uint m_fftWorkGroupHeight = fftDisp_shader_workgroup_height_default;
-        uint m_wfWorkGroupWidth = wfDisp_shader_workgroup_width_default;
-        uint m_wfWorkGroupHeight = wfDisp_shader_workgroup_height_default;
+        uint32_t m_waveformWorkGroupWidth = waveformDisp_shader_workgroup_width_default;
+        uint32_t m_waveformWorkGroupHeight = waveformDisp_shader_workgroup_height_default;
+        uint32_t m_fftWorkGroupWidth = fftDisp_shader_workgroup_width_default;
+        uint32_t m_fftWorkGroupHeight = fftDisp_shader_workgroup_height_default;
+        uint32_t m_wfWorkGroupWidth = wfDisp_shader_workgroup_width_default;
+        uint32_t m_wfWorkGroupHeight = wfDisp_shader_workgroup_height_default;
 
         int m_fftSize = fftFreqBinSize_default;
         size_t m_waterfallBinCount = fftWaterfallBinCount_default;
@@ -266,7 +266,7 @@ namespace audio_analyzer {
 
         static void audioHandler(dsp::stereo_t* data, int count, void* ctx);
 
-        static void fftHandler(float* data, int count, uint fftSize, std::chrono::steady_clock::time_point* lastUpdate, float holdDecayRate, float holdDecayDelay, float fftMinVal, float* holdBuf, uint32_t* holdDelayBuf);
+        static void fftHandler(float* data, int count, uint32_t fftSize, std::chrono::steady_clock::time_point* lastUpdate, float holdDecayRate, float holdDecayDelay, float fftMinVal, float* holdBuf, uint32_t* holdDelayBuf);
         static void fftHandlerL(float* data, int count, void* ctx);
         static void fftHandlerR(float* data, int count, void* ctx);
 
@@ -274,7 +274,7 @@ namespace audio_analyzer {
         static void streamUnregisteredHandler(std::string name, void* ctx);
 
         void smoothFftDispBufs();
-        void smoothFftDispBuf(rbuf::SharedRingBuffer<float>& ringBuf, float* fftBuf, float* fftWorkBuf, uint size, std::chrono::steady_clock::time_point lastUpdate);
+        void smoothFftDispBuf(rbuf::SharedRingBuffer<float>& ringBuf, float* fftBuf, float* fftWorkBuf, uint32_t size, std::chrono::steady_clock::time_point lastUpdate);
 
         void setColorMapValues(int idx);
     };

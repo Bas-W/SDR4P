@@ -9,7 +9,7 @@ android {
         applicationId "org.sdr4p.sdr4p"
         minSdkVersion 28
         targetSdkVersion 28
-        versionCode 2630013
+        versionCode 2650014
         versionName "y26w50v0.1.4"
 
         externalNativeBuild {

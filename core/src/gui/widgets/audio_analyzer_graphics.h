@@ -30,8 +30,8 @@ namespace audio_analyzer_gfx {
     GLuint initTexture2D();
     GLuint initGpuBuf();
 
-    void setTexture2DParams(GLuint texture, uint width, uint height);
-    void setGpuBufParams(GLuint buf, uint size);
+    void setTexture2DParams(GLuint texture, uint32_t width, uint32_t height);
+    void setGpuBufParams(GLuint buf, uint32_t size);
 
     void freeTexture2D(GLuint* texture);
     void freeGpuBuf(GLuint* buf);

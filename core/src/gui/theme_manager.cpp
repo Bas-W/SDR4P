@@ -125,8 +125,8 @@ bool ThemeManager::applyTheme(std::string name) {
 
     auto& style = ImGui::GetStyle();
 
-    style.WindowRounding = 1.5f;
-    style.ChildRounding = 1.5f;
+    style.WindowRounding = 3.5f;
+    style.ChildRounding = 2.5f;
     style.FrameRounding = 1.5f;
     style.GrabRounding = 1.5f;
     style.PopupRounding = 3.0f;

@@ -488,8 +488,8 @@ waterfallUnlocked:
     ImVec2 dividerVLeftP1(newWidthLeft, ImGui::GetWindowContentRegionMax().y);
     ImVec2 dividerVRightP0(ImGui::GetWindowContentRegionMax().x - newWidthRight, ImGui::GetCursorPosY());
     ImVec2 dividerVRightP1(ImGui::GetWindowContentRegionMax().x - newWidthRight, ImGui::GetWindowContentRegionMax().y);
-    ImVec2 dividerHBottomP0(newWidthLeft + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().ChildBorderSize, ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize);
-    ImVec2 dividerHBottomP1(newWidthLeft + ImGui::GetStyle().ItemSpacing.x - ImGui::GetStyle().ChildBorderSize * 2 + waterfallWidth, ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize);
+    ImVec2 dividerHBottomP0((showMenuLeft ? menuWidthLeft : narrowPanelWidth) + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().ChildBorderSize, ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize);
+    ImVec2 dividerHBottomP1((showMenuLeft ? menuWidthLeft : narrowPanelWidth) + ImGui::GetStyle().ItemSpacing.x - ImGui::GetStyle().ChildBorderSize * 2 + waterfallWidth, ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize);
 
     if (showMenuLeft) {
         if (grabbingMenuLeft) {

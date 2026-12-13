@@ -32,7 +32,7 @@ namespace audio_analyzer_gfx {
         return buf;
     }
 
-    void setTexture2DParams(const GLuint texture, const uint width, const uint height) {
+    void setTexture2DParams(const GLuint texture, const uint32_t width, const uint32_t height) {
         ZoneScoped;
 
         if (!texture) return;
@@ -56,7 +56,7 @@ namespace audio_analyzer_gfx {
      * @param buf Buffer ID
      * @param size Size in bytes
      */
-    void setGpuBufParams(GLuint buf, uint size) {
+    void setGpuBufParams(GLuint buf, uint32_t size) {
         ZoneScoped;
 
         if (!buf) return;
