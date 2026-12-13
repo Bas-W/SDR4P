@@ -14,10 +14,11 @@ namespace opengl_helpers {
             return 0;
         }
 
-        char data[size];
+        char* data = (char*)malloc(size * sizeof(char));
         size_t read = std::fread(data, 1, size, file);
 
         if (read != size) {
+            free(data);
             flog::error("Failed to read complete file");
             return 0;
         }
@@ -33,18 +34,21 @@ namespace opengl_helpers {
         glGetShaderiv(shader_id, GL_COMPILE_STATUS, &rslt);
 
         if (rslt != GL_TRUE) {
+            free(data);
             GLint logLength = 0;
             glGetShaderiv(shader_id, GL_INFO_LOG_LENGTH, &logLength);
 
-            char log[logLength + 1];
+            char* log = (char*)malloc((logLength + 1) * sizeof(char));
             glGetShaderInfoLog(shader_id, logLength, nullptr, (GLchar*)log);
 
             flog::error("Failed to compile shader:\n{}", log);
 
+            free(log);
             glDeleteShader(shader_id);
             return 0;
         }
 
+        free(data);
         return shader_id;
     }
 
