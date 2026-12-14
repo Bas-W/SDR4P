@@ -308,9 +308,7 @@ namespace backend {
             }
 
             if (winWidth > 0 && winHeight > 0) {
-                ImGui::SetNextWindowPos(ImVec2(0, 0));
-                ImGui::SetNextWindowSize(ImVec2(_winWidth, _winHeight));
-                gui::mainWindow.draw();
+                gui::mainWindow.draw(ImVec2(_winWidth, _winHeight));
             }
 
             render();

@@ -145,6 +145,8 @@ namespace ImGui {
         void showWaterfall();
         void hideWaterfall();
 
+        bool isWaterfallShown();
+
         void showBandplan();
         void hideBandplan();
 

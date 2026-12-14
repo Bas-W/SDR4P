@@ -29,7 +29,7 @@ const int mainWindow_minDataPanelHeight = 150;
 class MainWindow {
 public:
     void init();
-    void draw();
+    void draw(ImVec2 size);
     void setViewBandwidthSlider(float bandwidth);
     bool sdrIsRunning();
     void setFirstMenuRender();
@@ -52,6 +52,8 @@ public:
 
 private:
     static void vfoAddedHandler(VFOManager::VFO* vfo, void* ctx);
+    void resetLayout();
+    void drawDisplaysettingsMenu();
 
     // FFT Variables
     int fftSize = 8192 * 8;
@@ -83,7 +85,8 @@ private:
     bool hoveringNearWaterfallBottom = false;
     bool showMenuLeft = true;
     bool showMenuRight = false;
-    bool showAudioAnalyzer = true;
+    bool audioAnalyzerVisible = true;
+    bool showDisplaysettingsMenu = false;
     int newWidthLeft = 300;
     int newWidthRight = 300;
     int newAudioAnalyzerHeight = 300;

@@ -1552,6 +1552,11 @@ namespace ImGui {
         buf_mtx.unlock();
     }
 
+    bool WaterFall::isWaterfallShown() {
+        ZoneScoped;
+        return waterfallVisible;
+    }
+
     void WaterFall::setFFTHeight(int height) {
         ZoneScoped;
         FFTAreaHeight = height;
