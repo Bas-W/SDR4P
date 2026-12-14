@@ -399,11 +399,6 @@ void MainWindow::draw() {
     ImGui::SameLine();
 
     ImGui::SetCursorPosY(origY);
-    gui::freqSelect.draw();
-
-    ImGui::SameLine();
-
-    ImGui::SetCursorPosY(origY);
     if (tuningMode == tuner::TUNER_MODE_CENTER) {
         ImGui::PushID(ImGui::GetID("sdrpp_ena_st_btn"));
         if (ImGui::ImageButton(icons::CENTER_TUNING, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol)) {
@@ -430,6 +425,11 @@ void MainWindow::draw() {
 
     ImGui::SameLine();
 
+    ImGui::SetCursorPosY(origY);
+    gui::freqSelect.draw();
+
+    ImGui::SameLine();
+
     int snrOffset = 87.0f * style::uiScale;
     int snrWidth = std::clamp<int>(ImGui::GetWindowSize().x - ImGui::GetCursorPosX() - snrOffset, 100.0f * style::uiScale, 300.0f * style::uiScale);
     int snrPos = std::max<int>(ImGui::GetWindowSize().x - (snrWidth + snrOffset), ImGui::GetCursorPosX());
@@ -441,8 +441,6 @@ void MainWindow::draw() {
 
     // Note: this is what makes the vertical size correct, needs to be fixed
     ImGui::SameLine();
-
-    // ImGui::EndChild();
 
     // Logo button
     ImGui::SetCursorPosX(ImGui::GetWindowSize().x - (48 * style::uiScale));
@@ -596,6 +594,7 @@ waterfallUnlocked:
     float rightPanelWidth = showMenuRight ? menuWidthRight : narrowPanelWidth;
     float centerPanelWidth = std::max<int>(ImGui::GetWindowContentRegionMax().x - leftPanelWidth - rightPanelWidth, 100.0f * style::uiScale);
 
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().WindowPadding.y);
     ImGui::Columns(3, "WindowColumns", false);
     ImGui::SetColumnWidth(0, leftPanelWidth);
     ImGui::SetColumnWidth(1, centerPanelWidth);
@@ -878,7 +877,7 @@ waterfallUnlocked:
 
     // Right menu column
     ImGui::NextColumn();
-    if (ImGui::BeginChild("RightMenu", ImVec2(0, 0), true, ImGuiWindowFlags_None)) {
+    if (ImGui::BeginChild("RightMenu", ImVec2(ImGui::GetContentRegionAvail().x + ImGui::GetStyle().CellPadding.x, 0), true, ImGuiWindowFlags_None)) {
         ImVec2 windowSize = ImGui::GetWindowSize();
 
         ImGui::PushID(ImGui::GetID("sdrpp_rightMenuToggle_btn"));

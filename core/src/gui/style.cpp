@@ -35,10 +35,10 @@ namespace style {
         baseBuilder.BuildRanges(&baseRanges);
 
         // Create big font range
-        ImFontGlyphRangesBuilder bigBuilder;
-        const ImWchar bigRange[] = { '.', '9', 0 };
-        bigBuilder.AddRanges(bigRange);
-        bigBuilder.BuildRanges(&bigRanges);
+        ImFontGlyphRangesBuilder numericBuilder;
+        const ImWchar numericRange[] = { '.', '9', 0 };
+        numericBuilder.AddRanges(numericRange);
+        numericBuilder.BuildRanges(&bigRanges);
 
         // Create huge font range
         ImFontGlyphRangesBuilder hugeBuilder;
@@ -48,7 +48,7 @@ namespace style {
         
         // Add bigger fonts for frequency select and title
         baseFont = fonts->AddFontFromFileTTF(((std::string)(resDir + "/fonts/Roboto-Medium.ttf")).c_str(), 16.0f * uiScale, NULL, baseRanges.Data);
-        bigFont = fonts->AddFontFromFileTTF(((std::string)(resDir + "/fonts/Roboto-Medium.ttf")).c_str(), 45.0f * uiScale, NULL, bigRanges.Data);
+        bigFont = fonts->AddFontFromFileTTF(((std::string)(resDir + "/fonts/Roboto-Medium.ttf")).c_str(), 45.0f * uiScale, NULL, baseRanges.Data);
         hugeFont = fonts->AddFontFromFileTTF(((std::string)(resDir + "/fonts/Roboto-Medium.ttf")).c_str(), 128.0f * uiScale, NULL, hugeRanges.Data);
 
         return true;

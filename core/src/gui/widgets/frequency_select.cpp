@@ -102,11 +102,13 @@ void FrequencySelect::draw() {
     auto io = ImGui::GetIO();
     widgetPos = ImGui::GetWindowContentRegionMin();
     ImVec2 cursorPos = ImGui::GetCursorPos();
-    widgetPos.x += window->Pos.x + cursorPos.x;
     ImGui::PushFont(style::bigFont);
     ImVec2 digitSz = ImGui::CalcTextSize("0");
     ImVec2 commaSz = ImGui::CalcTextSize(".");
+    widgetPos.x += window->Pos.x + cursorPos.x - digitSz.x / 2.0f;
     widgetPos.y = window->Pos.y + cursorPos.y - ((digitSz.y / 2.0f) - ceilf(15 * style::uiScale) - 5);
+    float contentRegionCenterX = ImGui::GetWindowContentRegionMin().x + (ImGui::GetWindowContentRegionMax().x - ImGui::GetWindowContentRegionMin().x) / 2.0f;
+    float widgetEndPosX = 0;
 
     if (widgetPos.x != lastWidgetPos.x || widgetPos.y != lastWidgetPos.y) {
         lastWidgetPos = widgetPos;
@@ -121,6 +123,7 @@ void FrequencySelect::draw() {
     int commaOffset = 0;
     float textOffset = 11.0f * style::uiScale;
     bool zeros = true;
+    float selectedVfoStartPosX = std::max(widgetPos.x + 13 * digitWidth + textOffset * 2, contentRegionCenterX - ImGui::CalcTextSize(gui::waterfall.selectedVFO.c_str()).x / 2.0f);
 
     ImGui::ItemSize(ImRect(digitTopMins[0], ImVec2(digitBottomMaxs[11].x + 15, digitBottomMaxs[11].y)));
 
@@ -137,6 +140,12 @@ void FrequencySelect::draw() {
                                       zeros ? disabledColor : textColor, ".");
         }
     }
+
+    window->DrawList->AddText(ImVec2(selectedVfoStartPosX, widgetPos.y),
+                              ImGui::GetColorU32(ImGuiCol_Text),
+                              gui::waterfall.selectedVFO.c_str());
+
+    widgetEndPosX = selectedVfoStartPosX + ImGui::CalcTextSize(gui::waterfall.selectedVFO.c_str()).x;
 
     if (!gui::mainWindow.lockWaterfallControls) {
         ImVec2 mousePos = ImGui::GetMousePos();
@@ -250,7 +259,8 @@ void FrequencySelect::draw() {
 
     ImGui::PopFont();
 
-    ImGui::SetCursorPosX(digitBottomMaxs[11].x + (17.0f * style::uiScale));
+    ImGui::SetCursorPosX(widgetEndPosX + 17.0f * style::uiScale);
+    ImGui::Dummy(ImVec2(0, digitSz.y)); // Required for SameLine() to function correctly
 }
 
 void FrequencySelect::setFrequency(int64_t freq) {
