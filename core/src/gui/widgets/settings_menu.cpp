@@ -8,85 +8,87 @@
 namespace settings_menu {
     SettingsMenu::SettingsMenu() = default;
 
-    void SettingsMenu::registerEntry(const char* name, SettingsMenu_Type type, void (*drawHandler)(void* ctx), void* ctx) {
+    void SettingsMenu::registerEntry(const char* name, SettingsMenu_Type type, bool open, void (*drawHandler)(void* ctx), void* ctx) {
         if (drawHandler == nullptr) {
             flog::error("Failed to register entry: Invalid input for argument \"drawHandler\"");
             return;
         }
 
-        MenuItem_t item{drawHandler, ctx, true};
+        MenuItem_t item{ drawHandler, ctx, open };
 
         std::map<std::string, MenuItem_t>* map = nullptr;
+        std::vector<std::string>* orderVec = nullptr;
 
         switch (type) {
         case settingsMenuType_regular:
             map = &m_itemsRegular;
+            orderVec = &m_itemsRegularOrder;
             break;
         case settingsMenuType_visual:
             map = &m_itemsVisual;
+            orderVec = &m_itemsVisualOrder;
             break;
         }
 
-        if (map == nullptr) {
-            flog::error("Failed to register entry: Invalid map pointer");
-            return;
-        }
-
         map->insert_or_assign(name, item);
+        if (std::find(orderVec->begin(), orderVec->end(), name) == orderVec->end()) {
+            orderVec->push_back(name);
+        }
     }
 
     void SettingsMenu::removeEntry(const char* name, SettingsMenu_Type type) {
         std::map<std::string, MenuItem_t>* map = nullptr;
+        std::vector<std::string>* orderVec = nullptr;
 
         switch (type) {
         case settingsMenuType_regular:
             map = &m_itemsRegular;
+            orderVec = &m_itemsRegularOrder;
             break;
         case settingsMenuType_visual:
             map = &m_itemsVisual;
+            orderVec = &m_itemsVisualOrder;
             break;
-        }
-
-        if (map == nullptr) {
-            flog::error("Failed to remove entry: Invalid map pointer");
-            return;
         }
 
         map->erase(name);
     }
 
     void SettingsMenu::draw(SettingsMenu_Type type, bool* open) {
-        std::map<std::string, MenuItem_t>* map = nullptr;
         std::string menuName;
+
+        std::map<std::string, MenuItem_t>* map = nullptr;
+        std::vector<std::string>* orderVec = nullptr;
 
         switch (type) {
         case settingsMenuType_regular:
             map = &m_itemsRegular;
-            menuName = "Settings";
+            orderVec = &m_itemsRegularOrder;
             break;
         case settingsMenuType_visual:
             map = &m_itemsVisual;
-            menuName = "Display Settings";
+            orderVec = &m_itemsVisualOrder;
             break;
         }
 
         ImVec2 viewportSize = ImGui::GetMainViewport()->Size;
-        ImGui::SetNextWindowSize(ImVec2(450.0f * style::uiScale, 450.0f * style::uiScale), ImGuiCond_Appearing);
-        ImGui::SetNextWindowPos(ImVec2(viewportSize.x / 2.0f, viewportSize.y / 2.0f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        ImVec2 windowSize = ImVec2(viewportSize.x / 4.0f * style::uiScale, viewportSize.y / 2.0f);
+        ImGui::SetNextWindowSize(windowSize, ImGuiCond_Appearing);
+        ImGui::SetNextWindowPos(ImVec2(viewportSize.x / 2.0f, viewportSize.y / 3.0f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 
         if (ImGui::Begin("Display Settings##displaysettingsMenu", open, ImGuiWindowFlags_None)) {
-            for (auto& [name, item] : *map) {
-                ImGui::SetNextItemOpen(item.open);
-                if (ImGui::CollapsingHeader(name.c_str())) {
-                    item.open = true;
-                    if (item.drawHandler) {
-                        item.drawHandler(item.ctx);
+            for (auto& entry : *orderVec) {
+                if (map->find(entry) != map->end()) {
+                    MenuItem_t* item = &(*map)[entry];
+                    ImGui::SetNextItemOpen(item->open);
+                    item->open = ImGui::CollapsingHeader(entry.c_str(), ImGuiTreeNodeFlags_SpanFullWidth);
+                    if (item->open) {
+                        if (item->drawHandler) {
+                            item->drawHandler(item->ctx);
+                        }
+                        ImGui::Separator();
+                        ImGui::Spacing();
                     }
-                    ImGui::Separator();
-                    ImGui::Spacing();
-                }
-                else {
-                    item.open = false;
                 }
             }
         }

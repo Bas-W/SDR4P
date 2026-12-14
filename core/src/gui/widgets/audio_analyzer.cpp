@@ -1317,12 +1317,6 @@ namespace audio_analyzer {
                 addAnalyzer();
             }
 
-            ImGui::SameLine();
-
-            if (ImGui::Button("Reload Shaders")) {
-                loadShaders(false);
-            }
-
             if (ImGui::BeginChild("Analyzers")) {
                 const int count = m_analyzers.size();
                 const float heightAvail = ImGui::GetContentRegionAvail().y;
@@ -1338,5 +1332,13 @@ namespace audio_analyzer {
             ImGui::EndChild();
         }
         ImGui::EndChild();
+    }
+
+    void Manager::drawSettingsMenu_visual(void* ctx) {
+        Manager* _this = (Manager*)ctx;
+
+        if (ImGui::Button("Reload Shaders")) {
+            _this->loadShaders(false);
+        }
     }
 }

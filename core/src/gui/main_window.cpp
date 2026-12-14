@@ -99,7 +99,11 @@ void MainWindow::init() {
     gui::menu.registerEntry("VFO Color", vfo_color_menu::draw, NULL);
     gui::menu.registerEntry("Module Manager", module_manager_menu::draw, NULL);
 
-    gui::settingsMenu.registerEntry("Layout", settings_menu::SettingsMenu_Type::settingsMenuType_visual, drawDisplaysettingsMenu, this);
+    gui::settingsMenu.registerEntry("Layout", settings_menu::settingsMenuType_visual, true, drawDisplaysettingsMenu, this);
+    gui::settingsMenu.registerEntry("General", settings_menu::settingsMenuType_visual, false, displaymenu::drawGeneralMenu, this);
+    gui::settingsMenu.registerEntry("SNR Display", settings_menu::settingsMenuType_visual, false, displaymenu::drawSnrMenu, this);
+    gui::settingsMenu.registerEntry("FFT Display", settings_menu::settingsMenuType_visual, false, displaymenu::drawFftMenu, this);
+    gui::settingsMenu.registerEntry("Audio Analyzer", settings_menu::settingsMenuType_visual, false, audio_analyzer::Manager::drawSettingsMenu_visual, &gui::audioAnalyzer);
 
     gui::freqSelect.init();
 

@@ -16,7 +16,7 @@
 
 #ifdef __ANDROID__
 const int mainWindow_defaultMenuWidth = 600;
-const int mainWindow_defaultDataPanelHeight = 200;
+const int mainWindow_defaultDataPanelHeight = 500;
 const int mainWindow_minMenuWidth = 500;
 const int mainWindow_minDataPanelHeight = 100;
 #else

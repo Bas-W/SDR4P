@@ -11,7 +11,7 @@ namespace style {
     ImFont* bigFont;
     ImFont* hugeFont;
     ImVector<ImWchar> baseRanges;
-    ImVector<ImWchar> bigRanges;
+    ImVector<ImWchar> numericRanges;
     ImVector<ImWchar> hugeRanges;
 
 #ifndef __ANDROID__
@@ -38,7 +38,7 @@ namespace style {
         ImFontGlyphRangesBuilder numericBuilder;
         const ImWchar numericRange[] = { '.', '9', 0 };
         numericBuilder.AddRanges(numericRange);
-        numericBuilder.BuildRanges(&bigRanges);
+        numericBuilder.BuildRanges(&numericRanges);
 
         // Create huge font range
         ImFontGlyphRangesBuilder hugeBuilder;

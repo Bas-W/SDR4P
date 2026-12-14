@@ -295,6 +295,7 @@ namespace audio_analyzer {
         void handleAnalyzerRemoval();
 
         void draw();
+        static void drawSettingsMenu_visual(void* ctx);
 
     private:
         std::shared_ptr<std::shared_mutex> m_shaderMutex;
