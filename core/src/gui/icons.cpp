@@ -23,6 +23,7 @@ namespace icons {
     ImTextureID RIGHT_PANEL_CLOSE;
     ImTextureID RIGHT_PANEL_OPEN;
     ImTextureID VIEW;
+    ImTextureID SETTINGS;
 
     GLuint loadTexture(std::string path) {
         int w, h, n;
@@ -59,6 +60,7 @@ namespace icons {
         RIGHT_PANEL_CLOSE = (ImTextureID)(uintptr_t)loadTexture(resDir + "/icons/right_panel_close.png");
         RIGHT_PANEL_OPEN = (ImTextureID)(uintptr_t)loadTexture(resDir + "/icons/right_panel_open.png");
         VIEW = (ImTextureID)(uintptr_t)loadTexture(resDir + "/icons/view.png");
+        SETTINGS = (ImTextureID)(uintptr_t)loadTexture(resDir + "/icons/settings.png");
 
         return true;
     }

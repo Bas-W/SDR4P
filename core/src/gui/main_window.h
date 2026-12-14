@@ -53,6 +53,7 @@ public:
 private:
     static void vfoAddedHandler(VFOManager::VFO* vfo, void* ctx);
     void resetLayout();
+    static void drawGeneralsettingsMenu(void* ctx);
     static void drawDisplaysettingsMenu(void* ctx);
 
     // FFT Variables
@@ -86,7 +87,7 @@ private:
     bool showMenuLeft = true;
     bool showMenuRight = false;
     bool audioAnalyzerVisible = true;
-    bool showSettingsMenu = false;
+    bool showGeneralsettingsMenu = false;
     bool showDisplaysettingsMenu = false;
     int newWidthLeft = 300;
     int newWidthRight = 300;
@@ -95,7 +96,7 @@ private:
     float waterfallWidth = 0;
     int tuningMode = tuner::TUNER_MODE_NORMAL;
     dsp::stream<dsp::complex_t> dummyStream;
-    bool demoWindow = false;
+    bool showDemoWindow = false;
     int selectedWindow = 0;
 
     bool initComplete = false;

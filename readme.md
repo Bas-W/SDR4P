@@ -1,8 +1,14 @@
 # SDR++++, an SDR++ expansion
-![Screenshot](./wiki/UI_Screenshot.png)
+
+<img src="./wiki/UI_Screenshot_1.png" width="600"/>  
 
 ## Features
 **Features added by this fork:**
+* Audio analyzer [WIP]
+  * Waveform display
+  * FFT display
+  * Waterfall display
+  * GPU rendering
 * Improved bookmarks
   * Bookmarks displayed on FFT / waterfall plot now stack instead of overlapping
   * Bookmark color can be customized
@@ -14,9 +20,17 @@
   * The VFO indicator is colored more clearly
   * The VFO bandwidth indicator visibility is improved
 * Main window
-  * Added right side panel
-  * Left and right side panels can be closed separately
-  * Widgets can be displayed in either side panel
+  * Side panels
+    * Added right side panel
+    * Left and right side panels can be closed separately
+    * Widgets can be displayed in either side panel
+  * Menu bar
+    * The controls at the top of the display are now contained in a menubar
+    * The name of the currently selected VFO is now displayed in the menu bar
+  * Settings menu
+    * A system to allow settings to be added to a central menu has been added
+    * Some of the controls for eg. the waterfall display can now be found in a dedicated settings menu via the new settings menu system.  
+      This will allow the side panels to be cleaned up in the future
 * FFT / waterfall plot
   * Added ability to zoom using CTRL + mouse wheel
 * Android
@@ -30,6 +44,9 @@
 * Full waterfall update when possible. Makes browsing signals easier and more pleasant
 * Modular design (easily write your own plugins)
 
+<img src="./wiki/UI_Screenshot_2.png" width="400"/>  
+
+*Bandplan explorer and settings menu*
 
 ## User Manual
 See the [manual](./wiki/manual.md) for information regarding controls and usage of this software.

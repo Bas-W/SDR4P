@@ -62,10 +62,12 @@ namespace settings_menu {
 
         switch (type) {
         case settingsMenuType_regular:
+            menuName = "Settings##generalsettingsMenu";
             map = &m_itemsRegular;
             orderVec = &m_itemsRegularOrder;
             break;
         case settingsMenuType_visual:
+            menuName = "Display Settings##displaysettingsMenu";
             map = &m_itemsVisual;
             orderVec = &m_itemsVisualOrder;
             break;
@@ -76,7 +78,7 @@ namespace settings_menu {
         ImGui::SetNextWindowSize(windowSize, ImGuiCond_Appearing);
         ImGui::SetNextWindowPos(ImVec2(viewportSize.x / 2.0f, viewportSize.y / 3.0f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 
-        if (ImGui::Begin("Display Settings##displaysettingsMenu", open, ImGuiWindowFlags_None)) {
+        if (ImGui::Begin(menuName.c_str(), open, ImGuiWindowFlags_None)) {
             for (auto& entry : *orderVec) {
                 if (map->find(entry) != map->end()) {
                     MenuItem_t* item = &(*map)[entry];

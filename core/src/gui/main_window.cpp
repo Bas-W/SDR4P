@@ -93,14 +93,21 @@ void MainWindow::init() {
 
     gui::menu.registerEntry("Source", sourcemenu::draw, NULL);
     gui::menu.registerEntry("Sinks", sinkmenu::draw, NULL);
-    gui::menu.registerEntry("Band Plan", bandplanmenu::draw, NULL);
-    gui::menu.registerEntry("Display", displaymenu::draw, NULL);
-    gui::menu.registerEntry("Theme", thememenu::draw, NULL);
-    gui::menu.registerEntry("VFO Color", vfo_color_menu::draw, NULL);
+    //gui::menu.registerEntry("Band Plan", bandplanmenu::draw, NULL);
+    //gui::menu.registerEntry("Display", displaymenu::draw, NULL);
+    //gui::menu.registerEntry("Theme", thememenu::draw, NULL);
+    //gui::menu.registerEntry("VFO Color", vfo_color_menu::draw, NULL);
     gui::menu.registerEntry("Module Manager", module_manager_menu::draw, NULL);
 
+    // Register general settings
+    gui::settingsMenu.registerEntry("Debug", settings_menu::settingsMenuType_regular, false, drawGeneralsettingsMenu, this);
+
+    // Register display settings
     gui::settingsMenu.registerEntry("Layout", settings_menu::settingsMenuType_visual, true, drawDisplaysettingsMenu, this);
     gui::settingsMenu.registerEntry("General", settings_menu::settingsMenuType_visual, false, displaymenu::drawGeneralMenu, this);
+    gui::settingsMenu.registerEntry("Theme", settings_menu::settingsMenuType_visual, false, thememenu::draw, nullptr);
+    gui::settingsMenu.registerEntry("VFO Color", settings_menu::settingsMenuType_visual, false, vfo_color_menu::draw, nullptr);
+    gui::settingsMenu.registerEntry("Band Plan", settings_menu::settingsMenuType_visual, false, bandplanmenu::draw, nullptr);
     gui::settingsMenu.registerEntry("SNR Display", settings_menu::settingsMenuType_visual, false, displaymenu::drawSnrMenu, this);
     gui::settingsMenu.registerEntry("FFT Display", settings_menu::settingsMenuType_visual, false, displaymenu::drawFftMenu, this);
     gui::settingsMenu.registerEntry("Audio Analyzer", settings_menu::settingsMenuType_visual, false, audio_analyzer::Manager::drawSettingsMenu_visual, &gui::audioAnalyzer);
@@ -314,6 +321,34 @@ void MainWindow::resetLayout() {
     core::configManager.release(true);
 }
 
+void MainWindow::drawGeneralsettingsMenu(void* ctx) {
+    ZoneScoped;
+    MainWindow* _this = (MainWindow*)ctx;
+
+        ImGui::Text("Frame time: %.3f ms/frame", ImGui::GetIO().DeltaTime * 1000.0f);
+        ImGui::Text("Framerate: %.1f FPS", ImGui::GetIO().Framerate);
+        ImGui::Text("Center Frequency: %.0f Hz", gui::waterfall.getCenterFrequency());
+        ImGui::Text("Source name: %s", _this->sourceName.c_str());
+        ImGui::Checkbox("Show demo window", &_this->showDemoWindow);
+        ImGui::Text("ImGui version: %s", ImGui::GetVersion());
+
+        // ImGui::Checkbox("Bypass buffering", &sigpath::iqFrontEnd.inputBuffer.bypass);
+
+        // ImGui::Text("Buffering: %d", (sigpath::iqFrontEnd.inputBuffer.writeCur - sigpath::iqFrontEnd.inputBuffer.readCur + 32) % 32);
+
+        if (ImGui::Button("Test Bug")) {
+            flog::error("Will this make the software crash?");
+        }
+
+        if (ImGui::Button("Testing something")) {
+            gui::menu.order[0].open = true;
+            _this->firstMenuRender = true;
+        }
+
+        ImGui::Checkbox("WF Single Click", &gui::waterfall.VFOMoveSingleClick);
+        ImGui::Checkbox("Lock Menu Order", &gui::menu.locked);
+}
+
 void MainWindow::drawDisplaysettingsMenu(void* ctx) {
     ZoneScoped;
     MainWindow* _this = (MainWindow*)ctx;
@@ -422,6 +457,19 @@ void MainWindow::draw(ImVec2 size) {
 
     ImVec2 btnSize(buttonWidth_normal - buttonPadding_normal * 2, buttonWidth_normal - buttonPadding_normal * 2);
 
+    // General settings
+    ImGui::PushID(ImGui::GetID("sdrpp_generalsettingsMenu_btn"));
+    ImGui::SetCursorPosY(barContentY);
+    if (ImGui::ImageButton(icons::SETTINGS, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol)) {
+        showGeneralsettingsMenu = true;
+    }
+    ImGui::PopID();
+
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("General Settings");
+    }
+
+    // Display settings
     ImGui::PushID(ImGui::GetID("sdrpp_displaysettingsMenu_btn"));
     ImGui::SetCursorPosY(barContentY);
     if (ImGui::ImageButton(icons::VIEW, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol)) {
@@ -525,7 +573,7 @@ void MainWindow::draw(ImVec2 size) {
     ImGui::Begin("Main", NULL, WINDOW_FLAGS);
 
     // Handle waterfall lock (may still be locked later)
-    if (showCredits || showDisplaysettingsMenu) {
+    if (showCredits || showGeneralsettingsMenu || showDisplaysettingsMenu || showDemoWindow) {
         goto waterfallLocked;
     }
     if ((bandplanmenu::isExplorerOpen() || bandplanmenu::wasExplorerOpen()) && (bandplanmenu::isExplorerHovered() || bandplanmenu::wasExplorerHovered())) {
@@ -714,44 +762,6 @@ waterfallUnlocked:
                 }
 
                 core::configManager.release(true);
-            }
-
-            if (ImGui::CollapsingHeader("Debug")) {
-                ImGui::Text("Frame time: %.3f ms/frame", ImGui::GetIO().DeltaTime * 1000.0f);
-                ImGui::Text("Framerate: %.1f FPS", ImGui::GetIO().Framerate);
-                ImGui::Text("Center Frequency: %.0f Hz", gui::waterfall.getCenterFrequency());
-                ImGui::Text("Source name: %s", sourceName.c_str());
-                ImGui::Checkbox("Show demo window", &demoWindow);
-                ImGui::Text("ImGui version: %s", ImGui::GetVersion());
-
-                // ImGui::Checkbox("Bypass buffering", &sigpath::iqFrontEnd.inputBuffer.bypass);
-
-                // ImGui::Text("Buffering: %d", (sigpath::iqFrontEnd.inputBuffer.writeCur - sigpath::iqFrontEnd.inputBuffer.readCur + 32) % 32);
-
-                if (ImGui::Button("Test Bug")) {
-                    flog::error("Will this make the software crash?");
-                }
-
-                if (ImGui::Button("Testing something")) {
-                    gui::menu.order[0].open = true;
-                    firstMenuRender = true;
-                }
-
-                ImGui::Checkbox("WF Single Click", &gui::waterfall.VFOMoveSingleClick);
-                ImGui::Checkbox("Lock Menu Order", &gui::menu.locked);
-
-                if (ImGui::Button("Reset side panel sizes")) {
-                    menuWidthLeft = mainWindow_defaultMenuWidth;
-                    menuWidthRight = mainWindow_defaultMenuWidth;
-                    newWidthLeft = menuWidthLeft;
-                    newWidthRight = menuWidthRight;
-                    core::configManager.acquire();
-                    core::configManager.conf["menuWidth"] = menuWidthLeft;
-                    core::configManager.conf["menuWidthRight"] = menuWidthRight;
-                    core::configManager.release(true);
-                }
-
-                ImGui::Spacing();
             }
         }
     }
@@ -1009,8 +1019,8 @@ waterfallUnlocked:
     // Popups
     bandplanmenu::drawExplorer();
 
-    if (showSettingsMenu) {
-        gui::settingsMenu.draw(settings_menu::settingsMenuType_regular, &showSettingsMenu);
+    if (showGeneralsettingsMenu) {
+        gui::settingsMenu.draw(settings_menu::settingsMenuType_regular, &showGeneralsettingsMenu);
     }
 
     if (showDisplaysettingsMenu) {
@@ -1021,7 +1031,7 @@ waterfallUnlocked:
         credits::show();
     }
 
-    if (demoWindow) {
+    if (showDemoWindow) {
         ImGui::ShowDemoWindow();
     }
 }
