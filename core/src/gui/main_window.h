@@ -53,7 +53,7 @@ public:
 private:
     static void vfoAddedHandler(VFOManager::VFO* vfo, void* ctx);
     void resetLayout();
-    void drawDisplaysettingsMenu();
+    static void drawDisplaysettingsMenu(void* ctx);
 
     // FFT Variables
     int fftSize = 8192 * 8;
@@ -86,6 +86,7 @@ private:
     bool showMenuLeft = true;
     bool showMenuRight = false;
     bool audioAnalyzerVisible = true;
+    bool showSettingsMenu = false;
     bool showDisplaysettingsMenu = false;
     int newWidthLeft = 300;
     int newWidthRight = 300;

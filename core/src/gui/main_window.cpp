@@ -99,6 +99,8 @@ void MainWindow::init() {
     gui::menu.registerEntry("VFO Color", vfo_color_menu::draw, NULL);
     gui::menu.registerEntry("Module Manager", module_manager_menu::draw, NULL);
 
+    gui::settingsMenu.registerEntry("Layout", settings_menu::SettingsMenu_Type::settingsMenuType_visual, drawDisplaysettingsMenu, this);
+
     gui::freqSelect.init();
 
     // Set default values for waterfall in case no source init's it
@@ -308,31 +310,21 @@ void MainWindow::resetLayout() {
     core::configManager.release(true);
 }
 
-void MainWindow::drawDisplaysettingsMenu() {
+void MainWindow::drawDisplaysettingsMenu(void* ctx) {
     ZoneScoped;
-    ImVec2 viewportSize = ImGui::GetMainViewport()->Size;
-    ImGui::SetNextWindowSize(ImVec2(450.0f * style::uiScale, 450.0f * style::uiScale), ImGuiCond_Appearing);
-    ImGui::SetNextWindowPos(ImVec2(viewportSize.x / 2.0f, viewportSize.y / 2.0f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-
-    if (ImGui::Begin("Display Settings##displaysettingsMenu", &showDisplaysettingsMenu, ImGuiWindowFlags_None)) {
-        if (ImGui::CollapsingHeader("General", ImGuiTreeNodeFlags_DefaultOpen)) {
-            if (ImGui::Button("Reset Layout")) {
-                resetLayout();
-            }
-        }
-        if (ImGui::CollapsingHeader("Panel Visibility", ImGuiTreeNodeFlags_DefaultOpen)) {
-            bool waterfallShown = gui::waterfall.isWaterfallShown();
-            if (ImGui::Checkbox("Waterfall", &waterfallShown)) {
-                waterfallShown != waterfallShown;
-                waterfallShown ? gui::waterfall.showWaterfall() : gui::waterfall.hideWaterfall();
-            }
-
-            if (ImGui::Checkbox("Audio Analyzer", &audioAnalyzerVisible)) {
-                audioAnalyzerVisible != audioAnalyzerVisible;
-            }
-        }
+    MainWindow* _this = (MainWindow*)ctx;
+    if (ImGui::Button("Reset Layout")) {
+        _this->resetLayout();
     }
-    ImGui::End();
+    bool waterfallShown = gui::waterfall.isWaterfallShown();
+    if (ImGui::Checkbox("Waterfall", &waterfallShown)) {
+        waterfallShown != waterfallShown;
+        waterfallShown ? gui::waterfall.showWaterfall() : gui::waterfall.hideWaterfall();
+    }
+
+    if (ImGui::Checkbox("Audio Analyzer", &_this->audioAnalyzerVisible)) {
+        _this->audioAnalyzerVisible != _this->audioAnalyzerVisible;
+    }
 }
 
 void MainWindow::draw(ImVec2 size) {
@@ -1013,8 +1005,12 @@ waterfallUnlocked:
     // Popups
     bandplanmenu::drawExplorer();
 
+    if (showSettingsMenu) {
+        gui::settingsMenu.draw(settings_menu::settingsMenuType_regular, &showSettingsMenu);
+    }
+
     if (showDisplaysettingsMenu) {
-        drawDisplaysettingsMenu();
+        gui::settingsMenu.draw(settings_menu::settingsMenuType_visual, &showDisplaysettingsMenu);
     }
 
     if (showCredits) {
