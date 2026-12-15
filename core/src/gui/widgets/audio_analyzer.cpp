@@ -595,12 +595,12 @@ namespace audio_analyzer {
                         ImVec2 spaceAvail = ImGui::GetContentRegionAvail();
                         ImVec2 waveformDispSize;
 
-                        waveformDispSize.x = floor(spaceAvail.x);
+                        waveformDispSize.x = floor(spaceAvail.x - ImGui::GetStyle().ItemSpacing.x / 2.0f);
                         if (isMono) {
-                            waveformDispSize.y = floor(spaceAvail.y - ImGui::GetStyle().ItemSpacing.y);
+                            waveformDispSize.y = floor(spaceAvail.y);
                         }
                         else {
-                            waveformDispSize.y = floor(spaceAvail.y / 2.0f - ImGui::GetStyle().ItemSpacing.y);
+                            waveformDispSize.y = floor((spaceAvail.y - ImGui::GetStyle().ItemSpacing.y) / 2.0f);
                         }
 
                         uint32_t newWaveformDispWidth = floor(waveformDispSize.x);
@@ -718,8 +718,8 @@ namespace audio_analyzer {
                         fftDispSize.y = floor(spaceAvail.y / 3.0f - ImGui::GetStyle().ItemSpacing.y * 1.5f);
                         wfDispSize.y = floor(spaceAvail.y - fftDispSize.y - ImGui::GetStyle().ItemSpacing.y * 1.5f);
                         if (isMono) {
-                            fftDispSize.x = floor(spaceAvail.x);
-                            wfDispSize.x = floor(spaceAvail.x);
+                            fftDispSize.x = floor(spaceAvail.x - ImGui::GetStyle().ItemSpacing.x / 2.0f);
+                            wfDispSize.x = floor(spaceAvail.x - ImGui::GetStyle().ItemSpacing.x / 2.0f);
                         }
                         else {
                             fftDispSize.x = floor((spaceAvail.x - ImGui::GetStyle().ItemSpacing.x) / 2.0f);
@@ -742,6 +742,8 @@ namespace audio_analyzer {
                             m_wfDispHeight = std::clamp(newWfDispHeight, wfDisp_display_size_min, wfDisp_display_size_max);
                             setWfDispTexParams(m_wfDispWidth, m_wfDispHeight);
                         }
+
+                        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetStyle().ItemSpacing.x / 2.0f);
 
                         // Draw FFT
                         if (m_fftGpuBufId && m_fftTexIdL && m_fftShader) {
@@ -789,6 +791,8 @@ namespace audio_analyzer {
                                 ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdR)), fftDispSize);
                             }
                         }
+
+                        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetStyle().ItemSpacing.x / 2.0f);
 
                         // Draw waterfall
                         if (m_wfGpuBufId && m_wfTexIdL && m_wfShader) {
