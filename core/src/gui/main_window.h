@@ -16,14 +16,20 @@
 
 #ifdef __ANDROID__
 const int mainWindow_defaultMenuWidth = 600;
+const int mainWindow_defaultDataPanelHeight = 500;
+const int mainWindow_minMenuWidth = 500;
+const int mainWindow_minDataPanelHeight = 100;
 #else
 const int mainWindow_defaultMenuWidth = 300;
+const int mainWindow_defaultDataPanelHeight = 300;
+const int mainWindow_minMenuWidth = 250;
+const int mainWindow_minDataPanelHeight = 150;
 #endif
 
 class MainWindow {
 public:
     void init();
-    void draw();
+    void draw(ImVec2 size);
     void setViewBandwidthSlider(float bandwidth);
     bool sdrIsRunning();
     void setFirstMenuRender();
@@ -46,6 +52,9 @@ public:
 
 private:
     static void vfoAddedHandler(VFOManager::VFO* vfo, void* ctx);
+    void resetLayout();
+    static void drawGeneralsettingsMenu(void* ctx);
+    static void drawDisplaysettingsMenu(void* ctx);
 
     // FFT Variables
     int fftSize = 8192 * 8;
@@ -63,20 +72,31 @@ private:
     bool showCredits = false;
     std::string audioStreamName = "";
     std::string sourceName = "";
-    int menuWidth = mainWindow_defaultMenuWidth;
+    int menuWidthLeft = mainWindow_defaultMenuWidth;
     int menuWidthRight = mainWindow_defaultMenuWidth;
-    bool grabbingMenu = false;
+    int audioAnalyzerHeight = mainWindow_defaultDataPanelHeight;
+    bool grabbingMenuLeft = false;
     bool grabbingMenuRight = false;
-    bool hoveringMenu = false;
+    bool grabbingWaterfallBottom = false;
+    bool hoveringMenuLeft = false;
     bool hoveringMenuRight = false;
-    int newWidth = 300;
+    bool hoveringWaterfallBottom = false;
+    bool hoveringNearMenuLeft = false;
+    bool hoveringNearMenuRight = false;
+    bool hoveringNearWaterfallBottom = false;
+    bool showMenuLeft = true;
+    bool showMenuRight = false;
+    bool audioAnalyzerVisible = true;
+    bool showGeneralsettingsMenu = false;
+    bool showDisplaysettingsMenu = false;
+    int newWidthLeft = 300;
     int newWidthRight = 300;
-    int fftHeight = 300;
-    bool showMenu = true;
-    bool showRightMenu = false;
+    int newAudioAnalyzerHeight = 300;
+    int fftHeight = mainWindow_defaultDataPanelHeight;
+    float waterfallWidth = 0;
     int tuningMode = tuner::TUNER_MODE_NORMAL;
     dsp::stream<dsp::complex_t> dummyStream;
-    bool demoWindow = false;
+    bool showDemoWindow = false;
     int selectedWindow = 0;
 
     bool initComplete = false;

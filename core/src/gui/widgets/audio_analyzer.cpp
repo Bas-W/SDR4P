@@ -414,17 +414,17 @@ namespace audio_analyzer {
         }
     }
 
-    void Analyzer::setWaveformDispTexParams(uint width, uint height) {
+    void Analyzer::setWaveformDispTexParams(uint32_t width, uint32_t height) {
         audio_analyzer_gfx::setTexture2DParams(m_waveformTexIdL, width, height);
         audio_analyzer_gfx::setTexture2DParams(m_waveformTexIdR, width, height);
     }
 
-    void Analyzer::setFftDispTexParams(uint width, uint height) {
+    void Analyzer::setFftDispTexParams(uint32_t width, uint32_t height) {
         audio_analyzer_gfx::setTexture2DParams(m_fftTexIdL, width, height);
         audio_analyzer_gfx::setTexture2DParams(m_fftTexIdR, width, height);
     }
 
-    void Analyzer::setWfDispTexParams(uint width, uint height) {
+    void Analyzer::setWfDispTexParams(uint32_t width, uint32_t height) {
         audio_analyzer_gfx::setTexture2DParams(m_wfTexIdL, width, height);
         audio_analyzer_gfx::setTexture2DParams(m_wfTexIdR, width, height);
     }
@@ -603,8 +603,8 @@ namespace audio_analyzer {
                             waveformDispSize.y = floor(spaceAvail.y / 2.0f - ImGui::GetStyle().ItemSpacing.y);
                         }
 
-                        uint newWaveformDispWidth = floor(waveformDispSize.x);
-                        uint newWaveformDispHeight = floor(waveformDispSize.y);
+                        uint32_t newWaveformDispWidth = floor(waveformDispSize.x);
+                        uint32_t newWaveformDispHeight = floor(waveformDispSize.y);
 
                         if (m_waveformDispWidth != newWaveformDispWidth || m_waveformDispHeight != newWaveformDispHeight) {
                             m_waveformDispWidth = std::clamp(newWaveformDispWidth, waveformDisp_display_size_min, waveformDisp_display_size_max);
@@ -726,10 +726,10 @@ namespace audio_analyzer {
                             wfDispSize.x = floor((spaceAvail.x - ImGui::GetStyle().ItemSpacing.x) / 2.0f);
                         }
 
-                        uint newFftDispWidth = floor(fftDispSize.x);
-                        uint newFftDispHeight = floor(fftDispSize.y);
-                        uint newWfDispWidth = floor(wfDispSize.x);
-                        uint newWfDispHeight = floor(wfDispSize.y);
+                        uint32_t newFftDispWidth = floor(fftDispSize.x);
+                        uint32_t newFftDispHeight = floor(fftDispSize.y);
+                        uint32_t newWfDispWidth = floor(wfDispSize.x);
+                        uint32_t newWfDispHeight = floor(wfDispSize.y);
 
                         if (m_fftDispWidth != newFftDispWidth || m_fftDispHeight != newFftDispHeight) {
                             m_fftDispWidth = std::clamp(newFftDispWidth, fftDisp_display_size_min, fftDisp_display_size_max);
@@ -1028,16 +1028,16 @@ namespace audio_analyzer {
         if (!_this->m_outStreamR.swap(count)) flog::error("audio_analyzer failed to write data to outStreamL");
     }
 
-    void Analyzer::fftHandler(float* data, int count, uint fftSize, std::chrono::steady_clock::time_point* lastUpdate, float holdDecayRate, float holdDecayDelay, float fftMinVal, float* holdBuf, uint32_t* holdDelayBuf) {
+    void Analyzer::fftHandler(float* data, int count, uint32_t fftSize, std::chrono::steady_clock::time_point* lastUpdate, float holdDecayRate, float holdDecayDelay, float fftMinVal, float* holdBuf, uint32_t* holdDelayBuf) {
         ZoneScoped;
-        uint usefulBins = fftSize / 2;
+        uint32_t usefulBins = fftSize / 2;
         if (count != usefulBins) return;
         if (!(data && lastUpdate && holdBuf && holdDelayBuf)) return;
 
         std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
         int32_t timeDiff = abs(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::duration<float>(currentTime - *lastUpdate)).count());
 
-        for (uint i = 0; i < count; i++) {
+        for (uint32_t i = 0; i < count; i++) {
             holdDelayBuf[i] += timeDiff;
             if (data[i] >= holdBuf[i]) {
                 holdBuf[i] = data[i];
@@ -1105,7 +1105,7 @@ namespace audio_analyzer {
         std::unique_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
         std::unique_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
 
-        uint usableBins = m_fftSize / 2;
+        uint32_t usableBins = m_fftSize / 2;
         if (m_fftBufL && m_fftHoldBufL && m_fftWorkBuf && usableBins > 0) {
             smoothFftDispBuf(m_waterfallRingBufL, m_fftBufL, m_fftWorkBuf, usableBins, m_fftHoldLastUpdateL);
         }
@@ -1115,22 +1115,22 @@ namespace audio_analyzer {
     }
 
     // @TODO: SIMD?
-    void Analyzer::smoothFftDispBuf(rbuf::SharedRingBuffer<float>& ringBuf, float* fftBuf, float* fftWorkBuf, uint size, std::chrono::steady_clock::time_point lastUpdate) {
+    void Analyzer::smoothFftDispBuf(rbuf::SharedRingBuffer<float>& ringBuf, float* fftBuf, float* fftWorkBuf, uint32_t size, std::chrono::steady_clock::time_point lastUpdate) {
         ZoneScoped;
 
         if (!(fftBuf && fftWorkBuf && size)) return;
 
-        uint offset = (ringBuf.hasWrapped() ? 0 : ringBuf.getWriteIdx()) - 1;
+        uint32_t offset = (ringBuf.hasWrapped() ? 0 : ringBuf.getWriteIdx()) - 1;
 
         ringBuf.read(fftBuf, (int)offset - (int)size, size);
         if (m_fftSmoothingRate) {
-            for (uint i = 1; i < m_fftSmoothingRate; i++) {
+            for (uint32_t i = 1; i < m_fftSmoothingRate; i++) {
                 ringBuf.read(fftWorkBuf, (int)offset - (int)(size * i), size);
-                for (uint j = 0; j < size; j++) {
+                for (uint32_t j = 0; j < size; j++) {
                     fftBuf[j] = fftBuf[j] + fftWorkBuf[j];
                 }
             }
-            for (uint i = 0; i < size; i++) {
+            for (uint32_t i = 0; i < size; i++) {
                 fftBuf[i] = fftBuf[i] / m_fftSmoothingRate;
             }
         }
@@ -1317,12 +1317,6 @@ namespace audio_analyzer {
                 addAnalyzer();
             }
 
-            ImGui::SameLine();
-
-            if (ImGui::Button("Reload Shaders")) {
-                loadShaders(false);
-            }
-
             if (ImGui::BeginChild("Analyzers")) {
                 const int count = m_analyzers.size();
                 const float heightAvail = ImGui::GetContentRegionAvail().y;
@@ -1338,5 +1332,13 @@ namespace audio_analyzer {
             ImGui::EndChild();
         }
         ImGui::EndChild();
+    }
+
+    void Manager::drawSettingsMenu_visual(void* ctx) {
+        Manager* _this = (Manager*)ctx;
+
+        if (ImGui::Button("Reload Shaders")) {
+            _this->loadShaders(false);
+        }
     }
 }

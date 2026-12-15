@@ -1,5 +1,8 @@
 #include <gui/menus/bandplan.h>
 #include <gui/widgets/bandplan.h>
+
+#include "imutils.h"
+
 #include <gui/gui.h>
 #include <core.h>
 #include <gui/style.h>
@@ -85,7 +88,7 @@ namespace bandplanmenu {
         }
 
         ImVec2 viewportSize = ImGui::GetMainViewport()->Size;
-        ImGui::SetNextWindowSize(ImVec2(0, 400.0f * style::uiScale), ImGuiCond_Appearing);
+        ImGui::SetNextWindowSize(ImVec2(0, 450.0f * style::uiScale), ImGuiCond_Appearing);
         ImGui::SetNextWindowPos(ImVec2(viewportSize.x / 2.0f, viewportSize.y / 2.0f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 
         if (ImGui::Begin("Bandplan explorer##bandplanExplorerWindow", &explorerOpen, ImGuiWindowFlags_None)) {
@@ -131,7 +134,7 @@ namespace bandplanmenu {
                     // Start freq
                     ImGui::TableNextColumn();
 
-                    if (ImGui::Selectable(utils::formatFreq(band.start).c_str(), false, ImGuiSelectableFlags_None)) {
+                    if (ImGui::Selectable(utils::formatFreq(band.start).c_str(), false, ImGuiSelectableFlags_SelectOnClick)) {
                         tunableClicked = true;
                         tuneToFreq = band.start;
                     }
@@ -143,7 +146,7 @@ namespace bandplanmenu {
                     // End freq
                     ImGui::TableNextColumn();
 
-                    if (ImGui::Selectable(utils::formatFreq(band.end).c_str(), false, ImGuiSelectableFlags_None)) {
+                    if (ImGui::Selectable(utils::formatFreq(band.end).c_str(), false, ImGuiSelectableFlags_SelectOnClick)) {
                         tunableClicked = true;
                         tuneToFreq = band.end;
                     }

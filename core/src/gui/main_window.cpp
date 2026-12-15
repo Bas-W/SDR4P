@@ -29,10 +29,10 @@
 #include <gui/tuner.h>
 #include "Tracy.hpp"
 
-const int narrowMenuWidth = 70.0f * style::uiScale;
 const int buttonWidth_normal = 35.0f * style::uiScale;
 const int buttonPadding_normal = 2.0f;
 const int edgeDragMargin = 6.0f * style::uiScale;
+const int edgeHoverNearMargin = 10.0f * style::uiScale;
 
 void MainWindow::init() {
     ZoneScoped;
@@ -93,11 +93,24 @@ void MainWindow::init() {
 
     gui::menu.registerEntry("Source", sourcemenu::draw, NULL);
     gui::menu.registerEntry("Sinks", sinkmenu::draw, NULL);
-    gui::menu.registerEntry("Band Plan", bandplanmenu::draw, NULL);
-    gui::menu.registerEntry("Display", displaymenu::draw, NULL);
-    gui::menu.registerEntry("Theme", thememenu::draw, NULL);
-    gui::menu.registerEntry("VFO Color", vfo_color_menu::draw, NULL);
+    //gui::menu.registerEntry("Band Plan", bandplanmenu::draw, NULL);
+    //gui::menu.registerEntry("Display", displaymenu::draw, NULL);
+    //gui::menu.registerEntry("Theme", thememenu::draw, NULL);
+    //gui::menu.registerEntry("VFO Color", vfo_color_menu::draw, NULL);
     gui::menu.registerEntry("Module Manager", module_manager_menu::draw, NULL);
+
+    // Register general settings
+    gui::settingsMenu.registerEntry("Debug", settings_menu::settingsMenuType_regular, false, drawGeneralsettingsMenu, this);
+
+    // Register display settings
+    gui::settingsMenu.registerEntry("Layout", settings_menu::settingsMenuType_visual, true, drawDisplaysettingsMenu, this);
+    gui::settingsMenu.registerEntry("General", settings_menu::settingsMenuType_visual, false, displaymenu::drawGeneralMenu, this);
+    gui::settingsMenu.registerEntry("Theme", settings_menu::settingsMenuType_visual, false, thememenu::draw, nullptr);
+    gui::settingsMenu.registerEntry("VFO Color", settings_menu::settingsMenuType_visual, false, vfo_color_menu::draw, nullptr);
+    gui::settingsMenu.registerEntry("Band Plan", settings_menu::settingsMenuType_visual, false, bandplanmenu::draw, nullptr);
+    gui::settingsMenu.registerEntry("SNR Display", settings_menu::settingsMenuType_visual, false, displaymenu::drawSnrMenu, this);
+    gui::settingsMenu.registerEntry("FFT Display", settings_menu::settingsMenuType_visual, false, displaymenu::drawFftMenu, this);
+    gui::settingsMenu.registerEntry("Audio Analyzer", settings_menu::settingsMenuType_visual, false, audio_analyzer::Manager::drawSettingsMenu_visual, &gui::audioAnalyzer);
 
     gui::freqSelect.init();
 
@@ -207,10 +220,10 @@ void MainWindow::init() {
 
     double frequency = core::configManager.conf["frequency"];
 
-    showMenu = core::configManager.conf["showMenu"];
-    showRightMenu = core::configManager.conf["showRightMenu"];
+    showMenuLeft = core::configManager.conf["showMenu"];
+    showMenuRight = core::configManager.conf["showRightMenu"];
 
-    startedWithMenuClosed = !showMenu;
+    startedWithMenuClosed = !showMenuLeft;
 
     gui::freqSelect.setFrequency(frequency);
     gui::freqSelect.frequencyChanged = false;
@@ -221,13 +234,15 @@ void MainWindow::init() {
     gui::waterfall.centerFreqMoved = false;
     gui::waterfall.selectFirstVFO();
 
-    menuWidth = core::configManager.conf["menuWidth"].is_number() ? static_cast<int>(core::configManager.conf["menuWidth"]) : menuWidth;
-    newWidth = menuWidth;
+    menuWidthLeft = core::configManager.conf["menuWidth"].is_number() ? static_cast<int>(core::configManager.conf["menuWidth"]) : menuWidthLeft;
+    newWidthLeft = menuWidthLeft;
     menuWidthRight = core::configManager.conf["menuWidthRight"].is_number() ? static_cast<int>(core::configManager.conf["menuWidthRight"]) : menuWidthRight;
     newWidthRight = menuWidthRight;
 
     fftHeight = core::configManager.conf["fftHeight"];
     gui::waterfall.setFFTHeight(fftHeight);
+
+    audioAnalyzerHeight = core::configManager.conf["audioAnalyzerHeight"].is_number() ? static_cast<int>(core::configManager.conf["audioAnalyzerHeight"]) : audioAnalyzerHeight;
 
     tuningMode = core::configManager.conf["centerTuning"] ? tuner::TUNER_MODE_CENTER : tuner::TUNER_MODE_NORMAL;
     gui::waterfall.VFOMoveSingleClick = (tuningMode == tuner::TUNER_MODE_CENTER);
@@ -287,10 +302,74 @@ void MainWindow::vfoAddedHandler(VFOManager::VFO* vfo, void* ctx) {
     sigpath::vfoManager.setCenterOffset(name, _this->initComplete ? newOffset : offset);
 }
 
-void MainWindow::draw() {
+void MainWindow::resetLayout() {
     ZoneScoped;
-    ImGui::Begin("Main", NULL, WINDOW_FLAGS);
+    menuWidthLeft = mainWindow_defaultMenuWidth;
+    menuWidthRight = mainWindow_defaultMenuWidth;
+    newWidthLeft = menuWidthLeft;
+    newWidthRight = menuWidthRight;
+    fftHeight = mainWindow_defaultDataPanelHeight;
+    audioAnalyzerHeight = mainWindow_defaultDataPanelHeight;
+
+    gui::waterfall.setFFTHeight(fftHeight);
+
+    core::configManager.acquire();
+    core::configManager.conf["menuWidth"] = menuWidthLeft;
+    core::configManager.conf["menuWidthRight"] = menuWidthRight;
+    core::configManager.conf["fftHeight"] = fftHeight;
+    core::configManager.conf["audioAnalyzerHeight"] = audioAnalyzerHeight;
+    core::configManager.release(true);
+}
+
+void MainWindow::drawGeneralsettingsMenu(void* ctx) {
+    ZoneScoped;
+    MainWindow* _this = (MainWindow*)ctx;
+
+        ImGui::Text("Frame time: %.3f ms/frame", ImGui::GetIO().DeltaTime * 1000.0f);
+        ImGui::Text("Framerate: %.1f FPS", ImGui::GetIO().Framerate);
+        ImGui::Text("Center Frequency: %.0f Hz", gui::waterfall.getCenterFrequency());
+        ImGui::Text("Source name: %s", _this->sourceName.c_str());
+        ImGui::Checkbox("Show demo window", &_this->showDemoWindow);
+        ImGui::Text("ImGui version: %s", ImGui::GetVersion());
+
+        // ImGui::Checkbox("Bypass buffering", &sigpath::iqFrontEnd.inputBuffer.bypass);
+
+        // ImGui::Text("Buffering: %d", (sigpath::iqFrontEnd.inputBuffer.writeCur - sigpath::iqFrontEnd.inputBuffer.readCur + 32) % 32);
+
+        if (ImGui::Button("Test Bug")) {
+            flog::error("Will this make the software crash?");
+        }
+
+        if (ImGui::Button("Testing something")) {
+            gui::menu.order[0].open = true;
+            _this->firstMenuRender = true;
+        }
+
+        ImGui::Checkbox("WF Single Click", &gui::waterfall.VFOMoveSingleClick);
+        ImGui::Checkbox("Lock Menu Order", &gui::menu.locked);
+}
+
+void MainWindow::drawDisplaysettingsMenu(void* ctx) {
+    ZoneScoped;
+    MainWindow* _this = (MainWindow*)ctx;
+    if (ImGui::Button("Reset Layout")) {
+        _this->resetLayout();
+    }
+    bool waterfallShown = gui::waterfall.isWaterfallShown();
+    if (ImGui::Checkbox("Waterfall", &waterfallShown)) {
+        waterfallShown != waterfallShown;
+        waterfallShown ? gui::waterfall.showWaterfall() : gui::waterfall.hideWaterfall();
+    }
+
+    if (ImGui::Checkbox("Audio Analyzer", &_this->audioAnalyzerVisible)) {
+        _this->audioAnalyzerVisible != _this->audioAnalyzerVisible;
+    }
+}
+
+void MainWindow::draw(ImVec2 size) {
+    ZoneScoped;
     ImVec4 textCol = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+    float narrowPanelWidth = buttonWidth_normal + ImGui::GetStyle().ItemSpacing.x * 2 + ImGui::GetStyle().WindowPadding.x * 2;
 
     ImGui::WaterfallVFO* vfo = NULL;
     if (gui::waterfall.selectedVFO != "") {
@@ -364,10 +443,50 @@ void MainWindow::draw() {
         core::configManager.release(true);
     }
 
+    // Top bar
+    ImVec2 framePadding = ImGui::GetStyle().WindowPadding;
+    framePadding.y = (buttonWidth_normal - ImGui::CalcTextSize("0").y) / 2.0f + framePadding.y;
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, framePadding);
+    ImGui::BeginMainMenuBar();
+    ImGui::PopStyleVar();
+
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    float mainMenuBarHeight = window->Size.y + window->WindowBorderSize * 2.0;
+
+    float barContentY = ImGui::GetCursorPosY() + ImGui::GetStyle().WindowPadding.y;
+
     ImVec2 btnSize(buttonWidth_normal - buttonPadding_normal * 2, buttonWidth_normal - buttonPadding_normal * 2);
+
+    // General settings
+    ImGui::PushID(ImGui::GetID("sdrpp_generalsettingsMenu_btn"));
+    ImGui::SetCursorPosY(barContentY);
+    if (ImGui::ImageButton(icons::SETTINGS, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol)) {
+        showGeneralsettingsMenu = true;
+    }
+    ImGui::PopID();
+
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("General Settings");
+    }
+
+    // Display settings
+    ImGui::PushID(ImGui::GetID("sdrpp_displaysettingsMenu_btn"));
+    ImGui::SetCursorPosY(barContentY);
+    if (ImGui::ImageButton(icons::VIEW, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol)) {
+        showDisplaysettingsMenu = true;
+    }
+    ImGui::PopID();
+
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Display Settings");
+    }
+
+    ImGui::SetCursorPosY(0);
+    ImGui::Separator();
 
     bool tmpPlaySate = playing;
     if (playButtonLocked && !tmpPlaySate) { style::beginDisabled(); }
+    ImGui::SetCursorPosY(barContentY);
     if (playing) {
         ImGui::PushID(ImGui::GetID("sdrpp_stop_btn"));
         if (ImGui::ImageButton(icons::STOP, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol) || ImGui::IsKeyPressed(ImGuiKey_End, false)) {
@@ -390,19 +509,13 @@ void MainWindow::draw() {
         setPlayState(true);
     }
 
-    ImGui::SameLine();
-    float origY = ImGui::GetCursorPosY();
+    ImGui::SetCursorPosY(0);
+    ImGui::Separator();
 
+    ImGui::SetCursorPosY(barContentY);
     sigpath::sinkManager.showVolumeSlider(gui::waterfall.selectedVFO, "##_sdrpp_main_volume_", 200 * style::uiScale, buttonWidth_normal - buttonPadding_normal * 2, buttonPadding_normal, true);
 
-    ImGui::SameLine();
-
-    ImGui::SetCursorPosY(origY);
-    gui::freqSelect.draw();
-
-    ImGui::SameLine();
-
-    ImGui::SetCursorPosY(origY);
+    ImGui::SetCursorPosY(barContentY);
     if (tuningMode == tuner::TUNER_MODE_CENTER) {
         ImGui::PushID(ImGui::GetID("sdrpp_ena_st_btn"));
         if (ImGui::ImageButton(icons::CENTER_TUNING, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol)) {
@@ -427,25 +540,21 @@ void MainWindow::draw() {
         ImGui::PopID();
     }
 
-    ImGui::SameLine();
+    ImGui::SetCursorPosY(barContentY);
+    gui::freqSelect.draw();
 
     int snrOffset = 87.0f * style::uiScale;
     int snrWidth = std::clamp<int>(ImGui::GetWindowSize().x - ImGui::GetCursorPosX() - snrOffset, 100.0f * style::uiScale, 300.0f * style::uiScale);
     int snrPos = std::max<int>(ImGui::GetWindowSize().x - (snrWidth + snrOffset), ImGui::GetCursorPosX());
 
     ImGui::SetCursorPosX(snrPos);
-    ImGui::SetCursorPosY(origY + (5.0f * style::uiScale));
+    ImGui::SetCursorPosY(barContentY + (5.0f * style::uiScale));
     ImGui::SetNextItemWidth(snrWidth);
     ImGui::SNRMeter((vfo != NULL) ? gui::waterfall.selectedVFOSNR : 0);
 
-    // Note: this is what makes the vertical size correct, needs to be fixed
-    ImGui::SameLine();
-
-    // ImGui::EndChild();
-
     // Logo button
-    ImGui::SetCursorPosX(ImGui::GetWindowSize().x - (48 * style::uiScale));
-    ImGui::SetCursorPosY(10.0f * style::uiScale);
+    ImGui::SetCursorPosX(ImGui::GetWindowSize().x - buttonWidth_normal - ImGui::GetStyle().WindowPadding.x);
+    ImGui::SetCursorPosY(barContentY);
     if (ImGui::ImageButton(icons::LOGO, ImVec2(buttonWidth_normal, buttonWidth_normal), ImVec2(0, 0), ImVec2(1, 1), 0)) {
         showCredits = true;
     }
@@ -456,62 +565,76 @@ void MainWindow::draw() {
         showCredits = false;
     }
 
+    ImGui::EndMainMenuBar();
+
+    // Main window
+    ImGui::SetNextWindowPos(ImVec2(0, mainMenuBarHeight));
+    ImGui::SetNextWindowSize(ImVec2(size.x, size.y - (mainMenuBarHeight)));
+    ImGui::Begin("Main", NULL, WINDOW_FLAGS);
+
     // Handle waterfall lock (may still be locked later)
-    if (showCredits) {
+    if (showCredits || showGeneralsettingsMenu || showDisplaysettingsMenu || showDemoWindow) {
         goto waterfallLocked;
     }
-    if (bandplanmenu::isExplorerOpen() && bandplanmenu::isExplorerHovered()) {
+    if ((bandplanmenu::isExplorerOpen() || bandplanmenu::wasExplorerOpen()) && (bandplanmenu::isExplorerHovered() || bandplanmenu::wasExplorerHovered())) {
         goto waterfallLocked;
     }
-    if (bandplanmenu::wasExplorerOpen() && bandplanmenu::wasExplorerHovered()) {
+    if (hoveringMenuLeft | hoveringMenuRight | hoveringWaterfallBottom) {
+        goto waterfallLocked;
+    }
+    if (grabbingMenuLeft | grabbingMenuRight | grabbingWaterfallBottom) {
         goto waterfallLocked;
     }
     lockWaterfallControls = false;
     goto waterfallUnlocked;
-    waterfallLocked:
+waterfallLocked:
     lockWaterfallControls = true;
-    waterfallUnlocked:
+waterfallUnlocked:
 
     // Handle menu resize
     ImVec2 mousePos = ImGui::GetMousePos();
-    ImGuiStyle& style = ImGui::GetStyle();
-    if (!lockWaterfallControls && showMenu) {
-        float curY = ImGui::GetCursorPosY();
-        bool click = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-        bool down = ImGui::IsMouseDown(ImGuiMouseButton_Left);
-        if (grabbingMenu) {
-            newWidth = mousePos.x - style.CellPadding.x * 2;
-            newWidth = std::clamp<float>(newWidth, 250, ImGui::GetWindowContentRegionMax().x - 250);
-            ImGui::GetForegroundDrawList()->AddLine(ImVec2(newWidth + style.CellPadding.x * 2, curY), ImVec2(newWidth + style.CellPadding.x * 2, ImGui::GetWindowContentRegionMax().y), ImGui::GetColorU32(ImGuiCol_SeparatorActive));
+    bool click = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+    bool down = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+
+    ImVec2 windowPos = ImGui::GetWindowPos();
+
+    ImVec2 dividerVLeftP0(windowPos.x + newWidthLeft, windowPos.y + ImGui::GetWindowContentRegionMin().y);
+    ImVec2 dividerVLeftP1(windowPos.x + newWidthLeft, windowPos.y + ImGui::GetWindowContentRegionMax().y);
+    ImVec2 dividerVRightP0(windowPos.x + ImGui::GetWindowContentRegionMax().x - newWidthRight, windowPos.y + ImGui::GetWindowContentRegionMin().y);
+    ImVec2 dividerVRightP1(windowPos.x + ImGui::GetWindowContentRegionMax().x - newWidthRight, windowPos.y + ImGui::GetWindowContentRegionMax().y);
+    ImVec2 dividerHBottomP0(windowPos.x + (showMenuLeft ? menuWidthLeft : narrowPanelWidth) + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().ChildBorderSize, windowPos.y + ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize);
+    ImVec2 dividerHBottomP1(windowPos.x + (showMenuLeft ? menuWidthLeft : narrowPanelWidth) + ImGui::GetStyle().ItemSpacing.x - ImGui::GetStyle().ChildBorderSize * 2 + waterfallWidth, windowPos.y + ImGui::GetWindowContentRegionMax().y - newAudioAnalyzerHeight - ImGui::GetStyle().ChildBorderSize);
+
+    if (showMenuLeft) {
+        if (grabbingMenuLeft) {
+            newWidthLeft = mousePos.x;
+            newWidthLeft = std::clamp<float>(newWidthLeft, mainWindow_minMenuWidth, ImGui::GetWindowContentRegionMax().x - mainWindow_minMenuWidth);
         }
-        if (mousePos.x >= newWidth + style.CellPadding.x * 2 - edgeDragMargin && mousePos.x <= newWidth + style.CellPadding.x * 2 + edgeDragMargin && mousePos.y > curY) {
-            hoveringMenu = true;
+        hoveringNearMenuLeft = mousePos.x >= dividerVLeftP0.x - edgeHoverNearMargin && mousePos.x <= dividerVLeftP0.x + edgeHoverNearMargin && mousePos.y > dividerVLeftP0.y && mousePos.y < dividerVLeftP1.y;
+        if (mousePos.x >= dividerVLeftP0.x - edgeDragMargin && mousePos.x <= dividerVLeftP0.x + edgeDragMargin && mousePos.y > dividerVLeftP0.y && mousePos.y < dividerVLeftP1.y) {
+            hoveringMenuLeft = true;
             if (click) {
-                grabbingMenu = true;
+                grabbingMenuLeft = true;
             }
         }
         else {
-            hoveringMenu = false;
+            hoveringMenuLeft = false;
         }
-        if (!down && grabbingMenu) {
-            grabbingMenu = false;
-            menuWidth = newWidth;
+        if (!down && grabbingMenuLeft) {
+            grabbingMenuLeft = false;
+            menuWidthLeft = newWidthLeft;
             core::configManager.acquire();
-            core::configManager.conf["menuWidth"] = menuWidth;
+            core::configManager.conf["menuWidth"] = menuWidthLeft;
             core::configManager.release(true);
         }
     }
-    if (!lockWaterfallControls && showRightMenu) {
-        float curY = ImGui::GetCursorPosY();
-        bool click = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-        bool down = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    if (showMenuRight) {
         if (grabbingMenuRight) {
-            newWidthRight = ImGui::GetWindowContentRegionMax().x - mousePos.x - narrowMenuWidth - style.CellPadding.x * 2;
-            newWidthRight = std::clamp<float>(newWidthRight, 250, ImGui::GetWindowContentRegionMax().x - 250);
-            ImGui::GetForegroundDrawList()->AddLine(ImVec2(ImGui::GetWindowContentRegionMax().x - newWidthRight - narrowMenuWidth - style.CellPadding.x * 2, curY),
-                ImVec2(ImGui::GetWindowContentRegionMax().x - newWidthRight - narrowMenuWidth - style.CellPadding.x * 2, ImGui::GetWindowContentRegionMax().y), ImGui::GetColorU32(ImGuiCol_SeparatorActive));
+            newWidthRight = ImGui::GetWindowContentRegionMax().x - mousePos.x;
+            newWidthRight = std::clamp<float>(newWidthRight, mainWindow_minMenuWidth, ImGui::GetWindowContentRegionMax().x - mainWindow_minMenuWidth);
         }
-        if (mousePos.x >= ImGui::GetWindowContentRegionMax().x - newWidthRight - narrowMenuWidth - style.CellPadding.x * 2 - edgeDragMargin && mousePos.x <= ImGui::GetWindowContentRegionMax().x - newWidthRight - narrowMenuWidth - style.CellPadding.x * 2 + edgeDragMargin && mousePos.y > curY) {
+        hoveringNearMenuRight = mousePos.x >= dividerVRightP0.x - edgeHoverNearMargin && mousePos.x <= dividerVRightP0.x + edgeHoverNearMargin && mousePos.y > dividerVRightP0.y && mousePos.y < dividerVRightP1.y;
+        if (mousePos.x >= dividerVRightP0.x - edgeDragMargin && mousePos.x <= dividerVRightP0.x + edgeDragMargin && mousePos.y > dividerVRightP0.y && mousePos.y < dividerVRightP1.y) {
             hoveringMenuRight = true;
             if (click) {
                 grabbingMenuRight = true;
@@ -528,10 +651,57 @@ void MainWindow::draw() {
             core::configManager.release(true);
         }
     }
+    if (audioAnalyzerVisible) {
+        if (grabbingWaterfallBottom) {
+            newAudioAnalyzerHeight = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y - mousePos.y;
+            newAudioAnalyzerHeight = std::clamp<float>(newAudioAnalyzerHeight, mainWindow_minDataPanelHeight, ImGui::GetWindowContentRegionMax().x - mainWindow_minDataPanelHeight);
+        }
+        hoveringNearWaterfallBottom = mousePos.y >= dividerHBottomP0.y - edgeHoverNearMargin && mousePos.y <= dividerHBottomP0.y + edgeHoverNearMargin && mousePos.x > dividerHBottomP0.x && mousePos.x < dividerHBottomP1.x;
+        if (mousePos.y >= dividerHBottomP0.y - edgeDragMargin && mousePos.y <= dividerHBottomP0.y + edgeDragMargin && mousePos.x > dividerHBottomP0.x && mousePos.x < dividerHBottomP1.x) {
+            hoveringWaterfallBottom = true;
+            if (click) {
+                grabbingWaterfallBottom = true;
+            }
+        }
+        else {
+            hoveringWaterfallBottom = false;
+        }
+        if (!down && grabbingWaterfallBottom) {
+            grabbingWaterfallBottom = false;
+            audioAnalyzerHeight = newAudioAnalyzerHeight;
+            core::configManager.acquire();
+            core::configManager.conf["audioAnalyzerHeight"] = audioAnalyzerHeight;
+            core::configManager.release(true);
+        }
+    }
 
-    if (hoveringMenu || hoveringMenuRight) {
+    // Separators
+    if (hoveringNearMenuLeft || grabbingMenuLeft) {
+        ImGui::GetForegroundDrawList()->AddLine(
+            dividerVLeftP0,
+            dividerVLeftP1,
+            ImGui::GetColorU32(grabbingMenuLeft || hoveringMenuLeft ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator));
+    }
+    if (hoveringNearMenuRight || grabbingMenuRight) {
+        ImGui::GetForegroundDrawList()->AddLine(
+            dividerVRightP0,
+            dividerVRightP1,
+            ImGui::GetColorU32(grabbingMenuRight || hoveringMenuRight ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator));
+    }
+    if (hoveringNearWaterfallBottom || grabbingWaterfallBottom) {
+        ImGui::GetForegroundDrawList()->AddLine(
+            dividerHBottomP0,
+            dividerHBottomP1,
+            ImGui::GetColorU32(grabbingWaterfallBottom || hoveringWaterfallBottom ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator));
+    }
+
+    // Cursor
+    if (hoveringMenuLeft || hoveringMenuRight) {
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
-    } else {
+    } else if (hoveringWaterfallBottom) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+    }
+    else {
         ImGui::SetMouseCursor(ImGuiMouseCursor_Arrow);
     }
 
@@ -539,39 +709,42 @@ void MainWindow::draw() {
     displaymenu::checkKeybinds();
 
     // Columns scaling
-    float leftPanelWidth = showMenu ? menuWidth : (buttonWidth_normal + buttonPadding_normal * 2) * 1.2f;
-    float rightPanelWidth = showRightMenu ? menuWidthRight : (buttonWidth_normal + buttonPadding_normal * 2) * 1.2f;
-    float centerPanelWidth = std::max<int>(ImGui::GetWindowContentRegionMax().x - leftPanelWidth - rightPanelWidth - narrowMenuWidth, 100.0f * style::uiScale);
+    float leftPanelWidth = showMenuLeft ? menuWidthLeft : narrowPanelWidth;
+    float rightPanelWidth = showMenuRight ? menuWidthRight : narrowPanelWidth;
+    float centerPanelWidth = std::max<int>(ImGui::GetWindowContentRegionMax().x - leftPanelWidth - rightPanelWidth, 100.0f * style::uiScale);
 
-    ImGui::Columns(4, "WindowColumns", false);
+    ImGui::Columns(3, "WindowColumns", false);
     ImGui::SetColumnWidth(0, leftPanelWidth);
     ImGui::SetColumnWidth(1, centerPanelWidth);
-    ImGui::SetColumnWidth(2, narrowMenuWidth);
-    ImGui::SetColumnWidth(3, rightPanelWidth);
+    ImGui::SetColumnWidth(2, rightPanelWidth);
 
     // Left menu Column
-    {
+    if (ImGui::BeginChild("Left Column", ImVec2(0, 0), true, ImGuiWindowFlags_None)) {
+        ImVec2 windowSize = ImGui::GetWindowSize();
+
         ImGui::PushID(ImGui::GetID("sdrpp_leftMenuToggle_btn"));
         int buttonPadding = buttonPadding_normal;
-        float buttonWidth = buttonWidth_normal - buttonPadding * 2;
-        if (showMenu) {
-            ImGui::SetCursorPosX(ImGui::GetContentRegionAvail().x - buttonWidth + ImGui::GetStyle().CellPadding.x);
+        float buttonImgWidth = buttonWidth_normal - buttonPadding * 2;
+        if (showMenuLeft) {
+            ImGui::SetCursorPosX(windowSize.x - buttonWidth_normal - ImGui::GetStyle().WindowPadding.x);
         }
-        if (ImGui::ImageButton(showMenu ? icons::LEFT_PANEL_CLOSE : icons::LEFT_PANEL_OPEN, ImVec2(buttonWidth, buttonWidth), ImVec2(0, 0), ImVec2(1, 1), buttonPadding, ImVec4(0, 0, 0, 0), textCol)) {
-            showMenu = !showMenu;
+        else {
+            ImGui::SetCursorPosX(windowSize.x / 2.0f - buttonWidth_normal / 2.0f);
+        }
+        if (ImGui::ImageButton(showMenuLeft ? icons::LEFT_PANEL_CLOSE : icons::LEFT_PANEL_OPEN, ImVec2(buttonImgWidth, buttonImgWidth), ImVec2(0, 0), ImVec2(1, 1), buttonPadding, ImVec4(0, 0, 0, 0), textCol)) {
+            showMenuLeft = !showMenuLeft;
             core::configManager.acquire();
-            core::configManager.conf["showMenu"] = showMenu;
+            core::configManager.conf["showMenu"] = showMenuLeft;
             core::configManager.release(true);
         }
         ImGui::PopID();
 
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("%s Side Panel", showMenu ? "Close" : "Open");
+            ImGui::SetTooltip("%s Side Panel", showMenuLeft ? "Close" : "Open");
         }
-    }
 
-    if (ImGui::BeginChild("Left Column", ImVec2(0, 0), showMenu, ImGuiWindowFlags_None)) {
-        if (showMenu) {
+        if (showMenuLeft) {
+            ImGui::Separator();
             if (gui::menu.draw(firstMenuRender, Menu::MenuOption_Location::left)) {
                 core::configManager.acquire();
                 json arr = json::array();
@@ -590,44 +763,6 @@ void MainWindow::draw() {
 
                 core::configManager.release(true);
             }
-
-            if (ImGui::CollapsingHeader("Debug")) {
-                ImGui::Text("Frame time: %.3f ms/frame", ImGui::GetIO().DeltaTime * 1000.0f);
-                ImGui::Text("Framerate: %.1f FPS", ImGui::GetIO().Framerate);
-                ImGui::Text("Center Frequency: %.0f Hz", gui::waterfall.getCenterFrequency());
-                ImGui::Text("Source name: %s", sourceName.c_str());
-                ImGui::Checkbox("Show demo window", &demoWindow);
-                ImGui::Text("ImGui version: %s", ImGui::GetVersion());
-
-                // ImGui::Checkbox("Bypass buffering", &sigpath::iqFrontEnd.inputBuffer.bypass);
-
-                // ImGui::Text("Buffering: %d", (sigpath::iqFrontEnd.inputBuffer.writeCur - sigpath::iqFrontEnd.inputBuffer.readCur + 32) % 32);
-
-                if (ImGui::Button("Test Bug")) {
-                    flog::error("Will this make the software crash?");
-                }
-
-                if (ImGui::Button("Testing something")) {
-                    gui::menu.order[0].open = true;
-                    firstMenuRender = true;
-                }
-
-                ImGui::Checkbox("WF Single Click", &gui::waterfall.VFOMoveSingleClick);
-                ImGui::Checkbox("Lock Menu Order", &gui::menu.locked);
-
-                if (ImGui::Button("Reset side panel sizes")) {
-                    menuWidth = mainWindow_defaultMenuWidth;
-                    menuWidthRight = mainWindow_defaultMenuWidth;
-                    newWidth = menuWidth;
-                    newWidthRight = menuWidthRight;
-                    core::configManager.acquire();
-                    core::configManager.conf["menuWidth"] = menuWidth;
-                    core::configManager.conf["menuWidthRight"] = menuWidthRight;
-                    core::configManager.release(true);
-                }
-
-                ImGui::Spacing();
-            }
         }
     }
 
@@ -636,16 +771,112 @@ void MainWindow::draw() {
     // Center Column
     ImGui::NextColumn();
 
-    ImGui::BeginChild("Waterfall", ImVec2(0, -(ImGui::GetContentRegionAvail().y / 3.0f)));
+    float windowPadding = ImGui::GetStyle().WindowPadding.x;
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(0, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::BeginChild("Center Panel", ImVec2(0, 0), true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
-    // @TODO: add bottom toolbar?
+    waterfallWidth = ImGui::GetWindowSize().x - narrowPanelWidth + windowPadding * 2 + ImGui::GetStyle().ChildBorderSize * 2;
+
+    ImGui::Columns(2, "CenterPanelColumns", false);
+    ImGui::SetColumnWidth(0, waterfallWidth);
+
+    float waterfallHeight = audioAnalyzerVisible ? ImGui::GetWindowContentRegionMax().y - audioAnalyzerHeight : 0;
+    ImGui::SetCursorPosX(-ImGui::GetStyle().ChildBorderSize);
+    ImGui::BeginChild("Waterfall", ImVec2(waterfallWidth, waterfallHeight));
+
     gui::waterfall.draw();
 
     ImGui::EndChild();
 
-    ImGui::BeginChild("Audio Analyzer");
+    ImGui::PopStyleVar(); // windowpadding
+
+    ImGui::SetCursorPosX(-ImGui::GetStyle().ChildBorderSize);
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y - ImGui::GetStyle().ChildBorderSize);
+    ImGui::BeginChild("Audio Analyzer", ImVec2(waterfallWidth, 0), true);
 
     gui::audioAnalyzer.draw();
+
+    ImGui::EndChild();
+
+    ImGui::NextColumn();
+
+    // ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(50, 50, 250, 255));
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() - ImGui::GetStyle().ChildBorderSize * 3); // Don't know if this offset is correct, but it works
+    ImGui::SetCursorPosY(ImGui::GetStyle().WindowPadding.y);
+    if (ImGui::BeginChild("WaterfallControls", ImVec2(0, 0), false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        ImVec2 windowSize = ImGui::GetWindowSize();
+
+        int buttonPadding = buttonPadding_normal;
+        float buttonWidth = buttonWidth_normal - buttonPadding * 2;
+
+        ImGui::PushID(ImGui::GetID("sdrpp_bandplanExpl_btn"));
+        ImGui::SetCursorPosX(windowSize.x / 2.0f - buttonWidth / 2.0f - buttonPadding);
+        if (ImGui::ImageButton(icons::EXPLORE, ImVec2(buttonWidth, buttonWidth), ImVec2(0, 0), ImVec2(1, 1), buttonPadding, ImVec4(0, 0, 0, 0), textCol)) {
+            bandplanmenu::openExplorer();
+        }
+        ImGui::PopID();
+
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Bandplan Explorer");
+        }
+
+        ImGui::NewLine();
+
+        ImGuiStyle& style = ImGui::GetStyle();
+
+        // Shrink sliders to fit
+        float sliderHeight = std::clamp((ImGui::GetContentRegionAvail().y - style.WindowPadding.y - ImGui::GetTextLineHeight() * 6 - style.ItemSpacing.y * 2) / 3, 20.0f * style::uiScale, 150.0f * style::uiScale);
+        ImVec2 wfSliderSize(20.0 * style::uiScale, sliderHeight);
+
+        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - (ImGui::CalcTextSize("Zoom").x / 2.0));
+        ImGui::TextUnformatted("Zoom");
+        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - 10 * style::uiScale);
+
+        if (ImGui::VSliderFloat("##_7_", wfSliderSize, &bw, 1.0, 0.0, "")) {
+            double factor = (double)bw * (double)bw;
+
+            // Map 0.0 -> 1.0 to 1000.0 -> bandwidth
+            double wfBw = gui::waterfall.getBandwidth();
+            double delta = wfBw - 1000.0;
+            double finalBw = std::min<double>(1000.0 + (factor * delta), wfBw);
+
+            gui::waterfall.setViewBandwidth(finalBw);
+            if (vfo != NULL) {
+                gui::waterfall.setViewOffset(vfo->centerOffset); // center vfo on screen
+            }
+        }
+
+        ImGui::NewLine();
+
+        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - (ImGui::CalcTextSize("Max").x / 2.0));
+        ImGui::TextUnformatted("Max");
+        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - 10 * style::uiScale);
+        if (ImGui::VSliderFloat("##_8_", wfSliderSize, &fftMax, 0.0, -160.0f, "")) {
+            fftMax = std::max<float>(fftMax, fftMin + 10);
+            core::configManager.acquire();
+            core::configManager.conf["max"] = fftMax;
+            core::configManager.release(true);
+        }
+
+        ImGui::NewLine();
+
+        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - (ImGui::CalcTextSize("Min").x / 2.0));
+        ImGui::TextUnformatted("Min");
+        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - 10 * style::uiScale);
+        ImGui::SetItemUsingMouseWheel();
+        if (ImGui::VSliderFloat("##_9_", wfSliderSize, &fftMin, 0.0, -160.0f, "")) {
+            fftMin = std::min<float>(fftMax - 10, fftMin);
+            core::configManager.acquire();
+            core::configManager.conf["min"] = fftMin;
+            core::configManager.release(true);
+        }
+    }
+    ImGui::EndChild();
+    // ImGui::PopStyleColor();
+
+    ImGui::EndColumns();
+    ImGui::PopStyleVar(); // cellpadding
 
     ImGui::EndChild();
 
@@ -725,102 +956,30 @@ void MainWindow::draw() {
         }
     }
 
-    // Waterfall controls
+    // Right menu column
     ImGui::NextColumn();
-    if (ImGui::BeginChild("WaterfallControls", ImVec2(0, 0), true, ImGuiWindowFlags_NoScrollbar)) {
+    if (ImGui::BeginChild("RightMenu", ImVec2(ImGui::GetContentRegionAvail().x + ImGui::GetStyle().CellPadding.x, 0), true, ImGuiWindowFlags_None)) {
         ImVec2 windowSize = ImGui::GetWindowSize();
 
-        ImGui::PushID(ImGui::GetID("sdrpp_bandplanExpl_btn"));
+        ImGui::PushID(ImGui::GetID("sdrpp_rightMenuToggle_btn"));
         int buttonPadding = buttonPadding_normal;
-        float buttonWidth = buttonWidth_normal - buttonPadding * 2;
-        ImGui::SetCursorPosX(windowSize.x / 2.0f - buttonWidth / 2.0f - buttonPadding);
-        if (ImGui::ImageButton(icons::EXPLORE, ImVec2(buttonWidth, buttonWidth), ImVec2(0, 0), ImVec2(1, 1), buttonPadding, ImVec4(0, 0, 0, 0), textCol)) {
-            bandplanmenu::openExplorer();
+        float buttonImgWidth = buttonWidth_normal - buttonPadding * 2;
+        if (!showMenuRight) {
+            ImGui::SetCursorPosX(windowSize.x / 2.0f - buttonWidth_normal / 2.0f);
+        }
+        if (ImGui::ImageButton(showMenuRight ? icons::RIGHT_PANEL_CLOSE : icons::RIGHT_PANEL_OPEN, ImVec2(buttonImgWidth, buttonImgWidth), ImVec2(0, 0), ImVec2(1, 1), buttonPadding, ImVec4(0, 0, 0, 0), textCol)) {
+            showMenuRight = !showMenuRight;
+            core::configManager.acquire();
+            core::configManager.conf["showRightMenu"] = showMenuRight;
+            core::configManager.release(true);
         }
         ImGui::PopID();
 
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Bandplan Explorer");
+            ImGui::SetTooltip("%s Side Panel", showMenuRight ? "Close" : "Open");
         }
-
-        ImGui::NewLine();
-
-        ImGuiStyle& style = ImGui::GetStyle();
-
-        // Shrink sliders to fit
-        float sliderHeight = std::clamp((ImGui::GetContentRegionAvail().y - style.WindowPadding.y - ImGui::GetTextLineHeight() * 6 - style.ItemSpacing.y * 2) / 3, 20.0f * style::uiScale, 150.0f * style::uiScale);
-        ImVec2 wfSliderSize(20.0 * style::uiScale, sliderHeight);
-
-        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - (ImGui::CalcTextSize("Zoom").x / 2.0));
-        ImGui::TextUnformatted("Zoom");
-        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - 10 * style::uiScale);
-
-        if (ImGui::VSliderFloat("##_7_", wfSliderSize, &bw, 1.0, 0.0, "")) {
-            double factor = (double)bw * (double)bw;
-
-            // Map 0.0 -> 1.0 to 1000.0 -> bandwidth
-            double wfBw = gui::waterfall.getBandwidth();
-            double delta = wfBw - 1000.0;
-            double finalBw = std::min<double>(1000.0 + (factor * delta), wfBw);
-
-            gui::waterfall.setViewBandwidth(finalBw);
-            if (vfo != NULL) {
-                gui::waterfall.setViewOffset(vfo->centerOffset); // center vfo on screen
-            }
-        }
-
-        ImGui::NewLine();
-
-        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - (ImGui::CalcTextSize("Max").x / 2.0));
-        ImGui::TextUnformatted("Max");
-        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - 10 * style::uiScale);
-        if (ImGui::VSliderFloat("##_8_", wfSliderSize, &fftMax, 0.0, -160.0f, "")) {
-            fftMax = std::max<float>(fftMax, fftMin + 10);
-            core::configManager.acquire();
-            core::configManager.conf["max"] = fftMax;
-            core::configManager.release(true);
-        }
-
-        ImGui::NewLine();
-
-        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - (ImGui::CalcTextSize("Min").x / 2.0));
-        ImGui::TextUnformatted("Min");
-        ImGui::SetCursorPosX((ImGui::GetWindowSize().x / 2.0) - 10 * style::uiScale);
-        ImGui::SetItemUsingMouseWheel();
-        if (ImGui::VSliderFloat("##_9_", wfSliderSize, &fftMin, 0.0, -160.0f, "")) {
-            fftMin = std::min<float>(fftMax - 10, fftMin);
-            core::configManager.acquire();
-            core::configManager.conf["min"] = fftMin;
-            core::configManager.release(true);
-        }
-    }
-    ImGui::EndChild();
-
-    // Right menu column
-    ImGui::NextColumn();
-    {
-        ImGui::PushID(ImGui::GetID("sdrpp_rightMenuToggle_btn"));
-        int buttonPadding = buttonPadding_normal;
-        float buttonWidth = buttonWidth_normal - buttonPadding * 2;
-        if (!showRightMenu) {
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - buttonWidth);
-        }
-        if (ImGui::ImageButton(showRightMenu ? icons::RIGHT_PANEL_CLOSE : icons::RIGHT_PANEL_OPEN, ImVec2(buttonWidth, buttonWidth), ImVec2(0, 0), ImVec2(1, 1), buttonPadding, ImVec4(0, 0, 0, 0), textCol)) {
-            showRightMenu = !showRightMenu;
-            core::configManager.acquire();
-            core::configManager.conf["showRightMenu"] = showRightMenu;
-            core::configManager.release(true);
-        }
-        ImGui::PopID();
-    }
-    if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("%s Side Panel", showRightMenu ? "Close" : "Open");
-    }
-
-    if (ImGui::BeginChild("RightMenu", ImVec2(0, 0), showRightMenu, ImGuiWindowFlags_None)) {
-        if (showRightMenu) {
-            ImGui::Spacing();
-
+        if (showMenuRight) {
+            ImGui::Separator();
             if (gui::menu.draw(firstMenuRender, Menu::MenuOption_Location::right)) {
                 core::configManager.acquire();
                 json arr = json::array();
@@ -855,16 +1014,24 @@ void MainWindow::draw() {
     gui::waterfall.setWaterfallMin(fftMin);
     gui::waterfall.setWaterfallMax(fftMax);
 
+    ImGui::End();
+
     // Popups
     bandplanmenu::drawExplorer();
 
-    ImGui::End();
+    if (showGeneralsettingsMenu) {
+        gui::settingsMenu.draw(settings_menu::settingsMenuType_regular, &showGeneralsettingsMenu);
+    }
+
+    if (showDisplaysettingsMenu) {
+        gui::settingsMenu.draw(settings_menu::settingsMenuType_visual, &showDisplaysettingsMenu);
+    }
 
     if (showCredits) {
         credits::show();
     }
 
-    if (demoWindow) {
+    if (showDemoWindow) {
         ImGui::ShowDemoWindow();
     }
 }

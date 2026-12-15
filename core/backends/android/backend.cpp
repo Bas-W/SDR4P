@@ -220,9 +220,7 @@ namespace backend {
                 beginFrame();
                 
                 if (dsize.x > 0 && dsize.y > 0) {
-                    ImGui::SetNextWindowPos(ImVec2(0, 0));
-                    ImGui::SetNextWindowSize(ImVec2(dsize.x, dsize.y));
-                    gui::mainWindow.draw();
+                    gui::mainWindow.draw(dsize);
                 }
                 render();
             }

@@ -9,8 +9,8 @@ android {
         applicationId "org.sdr4p.sdr4p"
         minSdkVersion 28
         targetSdkVersion 28
-        versionCode 2630013
-        versionName "y26w50v0.1.4"
+        versionCode 2651015
+        versionName "y26w51v0.1.5"
 
         externalNativeBuild {
             cmake {

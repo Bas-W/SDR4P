@@ -7,4 +7,5 @@ namespace gui {
     FrequencySelect freqSelect;
     ThemeManager themeManager;
     Menu menu;
+    settings_menu::SettingsMenu settingsMenu;
 };

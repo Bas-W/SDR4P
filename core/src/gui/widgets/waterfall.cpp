@@ -350,7 +350,7 @@ namespace ImGui {
             ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
             newFFTAreaHeight = mousePos.y - widgetPos.y;
             newFFTAreaHeight = std::clamp<float>(newFFTAreaHeight, 150, widgetSize.y - 50);
-            ImGui::GetForegroundDrawList()->AddLine(ImVec2(widgetPos.x, newFFTAreaHeight + widgetPos.y), ImVec2(widgetEndPos.x, newFFTAreaHeight + widgetPos.y),
+            ImGui::GetForegroundDrawList()->AddLine(ImVec2(widgetPos.x + 1, newFFTAreaHeight + widgetPos.y), ImVec2(widgetEndPos.x, newFFTAreaHeight + widgetPos.y),
                                                     ImGui::GetColorU32(ImGuiCol_SeparatorActive), style::uiScale);
             return;
         }
@@ -749,13 +749,14 @@ namespace ImGui {
         }
         else {
             fftHeight = widgetSize.y - (50.0f * style::uiScale);
+            waterfallHeight = 0.0f;
         }
         dataWidth = widgetSize.x - (60.0f * style::uiScale);
 
         if (waterfallVisible) {
             // Raw FFT resize
             fftLines = std::min<int>(fftLines, waterfallHeight) - 1;
-            if (rawFFTs != NULL) {
+            if (rawFFTs != NULL && fftLines > 0) {
                 if (currentFFTLine != 0) {
                     float* tempWF = new float[currentFFTLine * rawFFTSize];
                     int moveCount = lastWaterfallHeight - currentFFTLine;
@@ -827,6 +828,7 @@ namespace ImGui {
         ZoneScoped;
         buf_mtx.lock();
         window = GetCurrentWindow();
+        ImU32 borderColor = ImGui::ColorConvertFloat4ToU32(ImGui::GetStyleColorVec4(ImGuiCol_Border));
 
         widgetPos = ImGui::GetWindowContentRegionMin();
         widgetEndPos = ImGui::GetWindowContentRegionMax();
@@ -852,8 +854,8 @@ namespace ImGui {
         //window->DrawList->AddRectFilled(widgetPos, widgetEndPos, IM_COL32( 0, 0, 0, 255 ));
         ImU32 bg = ImGui::ColorConvertFloat4ToU32(gui::themeManager.waterfallBg);
         window->DrawList->AddRectFilled(widgetPos, widgetEndPos, bg);
-        window->DrawList->AddRect(widgetPos, widgetEndPos, IM_COL32(50, 50, 50, 255), 0.0, 0, style::uiScale);
-        window->DrawList->AddLine(ImVec2(widgetPos.x, freqAreaMax.y), ImVec2(widgetPos.x + widgetSize.x, freqAreaMax.y), IM_COL32(50, 50, 50, 255), style::uiScale);
+        window->DrawList->AddRect(widgetPos, widgetEndPos, borderColor, 0.0, 0, style::uiScale);
+        window->DrawList->AddLine(ImVec2(widgetPos.x, freqAreaMax.y), ImVec2(widgetPos.x + widgetSize.x, freqAreaMax.y), borderColor);
 
         if (!gui::mainWindow.lockWaterfallControls) {
             inputHandled = false;
@@ -1548,6 +1550,11 @@ namespace ImGui {
         waterfallVisible = false;
         onResize();
         buf_mtx.unlock();
+    }
+
+    bool WaterFall::isWaterfallShown() {
+        ZoneScoped;
+        return waterfallVisible;
     }
 
     void WaterFall::setFFTHeight(int height) {
