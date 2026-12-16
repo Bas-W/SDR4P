@@ -141,27 +141,27 @@ int sdrpp_main(int argc, char* argv[]) {
 
     defConfig["menuElements"][0]["name"] = "Source";
     defConfig["menuElements"][0]["open"] = true;
+    defConfig["menuElements"][0]["location"] = 0;
 
-    defConfig["menuElements"][1]["name"] = "Radio";
-    defConfig["menuElements"][1]["open"] = true;
+    defConfig["menuElements"][1]["name"] = "Sinks";
+    defConfig["menuElements"][1]["open"] = false;
+    defConfig["menuElements"][1]["location"] = 1;
 
     defConfig["menuElements"][2]["name"] = "Recorder";
-    defConfig["menuElements"][2]["open"] = true;
+    defConfig["menuElements"][2]["open"] = false;
+    defConfig["menuElements"][2]["location"] = 1;
 
-    defConfig["menuElements"][3]["name"] = "Sinks";
+    defConfig["menuElements"][3]["name"] = "Radio";
     defConfig["menuElements"][3]["open"] = true;
+    defConfig["menuElements"][3]["location"] = 1;
 
     defConfig["menuElements"][4]["name"] = "Frequency Manager";
     defConfig["menuElements"][4]["open"] = true;
+    defConfig["menuElements"][4]["location"] = 0;
 
-    defConfig["menuElements"][5]["name"] = "VFO Color";
+    defConfig["menuElements"][5]["name"] = "Module Manager";
     defConfig["menuElements"][5]["open"] = true;
-
-    defConfig["menuElements"][6]["name"] = "Band Plan";
-    defConfig["menuElements"][6]["open"] = true;
-
-    defConfig["menuElements"][7]["name"] = "Display";
-    defConfig["menuElements"][7]["open"] = true;
+    defConfig["menuElements"][5]["location"] = 0;
 
     defConfig["menuWidth"] = mainWindow_defaultMenuWidth;
     defConfig["menuWidthRight"] = mainWindow_defaultMenuWidth;
