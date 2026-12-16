@@ -35,9 +35,8 @@ ldconfig
 cd /root
 
 # Install librfnm
-git clone https://github.com/AlexandreRouma/librfnm
+git clone https://github.com/rfnm/librfnm
 cd librfnm
-git checkout 3e3667939d097f325bd17707c7e9963963799372
 mkdir build
 cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
