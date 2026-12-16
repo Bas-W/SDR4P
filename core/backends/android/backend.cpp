@@ -124,11 +124,22 @@ namespace backend {
             eglGetConfigAttrib(_EglDisplay, egl_config, EGL_NATIVE_VISUAL_ID, &egl_format);
             ANativeWindow_setBuffersGeometry(app->window, 0, 0, egl_format);
 
-            const EGLint egl_context_attributes[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
+            const EGLint egl_context_attributes[] = {
+                EGL_CONTEXT_MAJOR_VERSION, 3,
+                EGL_CONTEXT_MINOR_VERSION, 1,
+                EGL_NONE
+            };
             _EglContext = eglCreateContext(_EglDisplay, egl_config, EGL_NO_CONTEXT, egl_context_attributes);
 
-            if (_EglContext == EGL_NO_CONTEXT)
+            if (_EglContext == EGL_NO_CONTEXT) {
+                __android_log_print(ANDROID_LOG_ERROR, _LogTag, "%s", "eglCreateContext() returned EGL_NO_CONTEXT, falling back to ES 3.0");
+                const EGLint egl_context_attributes[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
+                _EglContext = eglCreateContext(_EglDisplay, egl_config, EGL_NO_CONTEXT, egl_context_attributes);
+            }
+
+            if (_EglContext == EGL_NO_CONTEXT) {
                 __android_log_print(ANDROID_LOG_ERROR, _LogTag, "%s", "eglCreateContext() returned EGL_NO_CONTEXT");
+            }
 
             _EglSurface = eglCreateWindowSurface(_EglDisplay, egl_config, app->window, NULL);
             eglMakeCurrent(_EglDisplay, _EglSurface, _EglSurface, _EglContext);
