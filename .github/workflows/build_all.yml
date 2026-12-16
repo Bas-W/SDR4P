@@ -250,6 +250,130 @@ jobs:
               name: sdr4p_debian_sid_aarch64
               path: ${{runner.workspace}}/sdr4p_debian_amd64.deb
 
+    build_fedora_45_amd64:
+      runs-on: ubuntu-latest
+
+      steps:
+        - uses: actions/checkout@v4
+          with:
+            submodules: recursive
+
+        - name: Create Docker Image
+          run: docker build -t sdr4p-fedora45 \
+            -f docker_builds/fedora/fedora_45/Dockerfile \
+            docker_builds/fedora
+
+        - name: Run Container
+          run: docker run --rm \
+            -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" \
+            --env BUILD_NO="-$GITHUB_RUN_NUMBER" \
+            sdr4p-fedora45 /root/do_build.sh 'fedora-45'
+
+        - name: Rename RPM Archive
+          run: |
+            rpm=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name 'sdr4p-*.rpm' -print -quit)
+            test -n "$rpm"
+            mv "$rpm" "$GITHUB_WORKSPACE/sdr4p_fedora_45_amd64.rpm"
+
+        - name: Save RPM Archive
+          uses: actions/upload-artifact@v4
+          with:
+            name: sdr4p_fedora_45_amd64
+            path: ${{ github.workspace }}/sdr4p_fedora_45_amd64.rpm
+
+    build_fedora_45_aarch64:
+      runs-on: ubuntu-24.04-arm
+
+      steps:
+        - uses: actions/checkout@v4
+          with:
+            submodules: recursive
+
+        - name: Create Docker Image
+          run: docker build -t sdr4p-fedora45 \
+            -f docker_builds/fedora/fedora_45/Dockerfile \
+            docker_builds/fedora
+
+        - name: Run Container
+          run: docker run --rm \
+            -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" \
+            --env BUILD_NO="-$GITHUB_RUN_NUMBER" \
+            sdr4p-fedora45 /root/do_build.sh 'fedora-45'
+
+        - name: Rename RPM Archive
+          run: |
+            rpm=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name 'sdr4p-*.rpm' -print -quit)
+            test -n "$rpm"
+            mv "$rpm" "$GITHUB_WORKSPACE/sdr4p_fedora_45_aarch64.rpm"
+
+        - name: Save RPM Archive
+          uses: actions/upload-artifact@v4
+          with:
+            name: sdr4p_fedora_45_aarch64
+            path: ${{ github.workspace }}/sdr4p_fedora_45_aarch64.rpm
+
+    build_fedora_44_amd64:
+      runs-on: ubuntu-latest
+
+      steps:
+        - uses: actions/checkout@v4
+          with:
+            submodules: recursive
+
+        - name: Create Docker Image
+          run: docker build -t sdr4p-fedora44 \
+            -f docker_builds/fedora/fedora_44/Dockerfile \
+            docker_builds/fedora
+
+        - name: Run Container
+          run: docker run --rm \
+            -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" \
+            --env BUILD_NO="-$GITHUB_RUN_NUMBER" \
+            sdr4p-fedora44 /root/do_build.sh 'fedora-44'
+
+        - name: Rename RPM Archive
+          run: |
+            rpm=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name 'sdr4p-*.rpm' -print -quit)
+            test -n "$rpm"
+            mv "$rpm" "$GITHUB_WORKSPACE/sdr4p_fedora_44_amd64.rpm"
+
+        - name: Save RPM Archive
+          uses: actions/upload-artifact@v4
+          with:
+            name: sdr4p_fedora_44_amd64
+            path: ${{ github.workspace }}/sdr4p_fedora_44_amd64.rpm
+
+    build_fedora_44_aarch64:
+      runs-on: ubuntu-24.04-arm
+
+      steps:
+        - uses: actions/checkout@v4
+          with:
+            submodules: recursive
+
+        - name: Create Docker Image
+          run: docker build -t sdr4p-fedora44 \
+            -f docker_builds/fedora/fedora_44/Dockerfile \
+            docker_builds/fedora
+
+        - name: Run Container
+          run: docker run --rm \
+            -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" \
+            --env BUILD_NO="-$GITHUB_RUN_NUMBER" \
+            sdr4p-fedora44 /root/do_build.sh 'fedora-44'
+
+        - name: Rename RPM Archive
+          run: |
+            rpm=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name 'sdr4p-*.rpm' -print -quit)
+            test -n "$rpm"
+            mv "$rpm" "$GITHUB_WORKSPACE/sdr4p_fedora_44_aarch64.rpm"
+
+        - name: Save RPM Archive
+          uses: actions/upload-artifact@v4
+          with:
+            name: sdr4p_fedora_44_aarch64
+            path: ${{ github.workspace }}/sdr4p_fedora_44_aarch64.rpm
+
     build_ubuntu_focal_amd64:
         runs-on: ubuntu-latest
 
@@ -456,7 +580,7 @@ jobs:
         - name: Fetch container
           working-directory: ${{runner.workspace}}
           run: git clone https://github.com/AlexandreRouma/android-sdr-kit
-        
+
         - name: Build container
           working-directory: ${{runner.workspace}}/android-sdr-kit
           run: docker build --progress=plain -t android-sdr-kit .
@@ -483,6 +607,10 @@ jobs:
           'build_debian_trixie_aarch64',
           'build_debian_sid_amd64',
           'build_debian_sid_aarch64',
+          'build_fedora_45_amd64',
+          'build_fedora_45_aarch64',
+          'build_fedora_44_amd64',
+          'build_fedora_44_aarch64',
           'build_ubuntu_focal_amd64',
           'build_ubuntu_focal_aarch64',
           'build_ubuntu_jammy_amd64',
@@ -509,6 +637,10 @@ jobs:
             mv sdr4p_debian_trixie_aarch64/sdr4p_debian_amd64.deb sdr4p_all/sdr4p_debian_trixie_aarch64.deb && 
             mv sdr4p_debian_sid_amd64/sdr4p_debian_amd64.deb sdr4p_all/sdr4p_debian_sid_amd64.deb && 
             mv sdr4p_debian_sid_aarch64/sdr4p_debian_amd64.deb sdr4p_all/sdr4p_debian_sid_aarch64.deb && 
+            mv sdr4p_fedora_45_amd64/sdr4p_fedora_45_amd64.rpm sdr4p_all/sdr4p_fedora_45_amd64.rpm && 
+            mv sdr4p_fedora_45_aarch64/sdr4p_fedora_45_aarch64.rpm sdr4p_all/sdr4p_fedora_45_aarch64.rpm &&
+            mv sdr4p_fedora_44_amd64/sdr4p_fedora_44_amd64.rpm sdr4p_all/sdr4p_fedora_44_amd64.rpm && 
+            mv sdr4p_fedora_44_aarch64/sdr4p_fedora_44_aarch64.rpm sdr4p_all/sdr4p_fedora_44_aarch64.rpm && 
             mv sdr4p_ubuntu_focal_amd64/sdr4p_debian_amd64.deb sdr4p_all/sdr4p_ubuntu_focal_amd64.deb &&
             mv sdr4p_ubuntu_focal_aarch64/sdr4p_debian_amd64.deb sdr4p_all/sdr4p_ubuntu_focal_aarch64.deb &&
             mv sdr4p_ubuntu_jammy_amd64/sdr4p_debian_amd64.deb sdr4p_all/sdr4p_ubuntu_jammy_amd64.deb &&
@@ -534,7 +666,7 @@ jobs:
 
         - name: Install codespell
           run: sudo apt update -y && sudo apt install -y codespell
-        
+
         - name: Running codespell
           run: cd $GITHUB_WORKSPACE && codespell -q 2 || true
 
