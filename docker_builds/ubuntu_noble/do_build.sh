@@ -26,7 +26,7 @@ ldconfig
 cd ..
 
 # Install librfnm
-git clone https://github.com/AlexandreRouma/librfnm
+git clone https://github.com/rfnm/librfnm
 cd librfnm
 mkdir build
 cd build
