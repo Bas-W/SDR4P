@@ -453,15 +453,10 @@ jobs:
             submodules: recursive
 
         - name: Create Docker Image
-          run: docker build -t sdr4p-fedora45 \
-            -f docker_builds/fedora/fedora_45/Dockerfile \
-            docker_builds/fedora
+          run: docker build -t sdr4p-fedora45 -f docker_builds/fedora/fedora_45/Dockerfile docker_builds/fedora
 
         - name: Run Container
-          run: docker run --rm \
-            -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" \
-            --env BUILD_NO="-$GITHUB_RUN_NUMBER" \
-            sdr4p-fedora45 /root/do_build.sh 'fedora-45'
+          run: docker run --rm -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" --env BUILD_NO="-$GITHUB_RUN_NUMBER" sdr4p-fedora45 /root/do_build.sh 'fedora-45'
 
         - name: Rename RPM Archive
           run: |
@@ -484,15 +479,10 @@ jobs:
             submodules: recursive
 
         - name: Create Docker Image
-          run: docker build -t sdr4p-fedora45 \
-            -f docker_builds/fedora/fedora_45/Dockerfile \
-            docker_builds/fedora
+          run: docker build -t sdr4p-fedora45 -f docker_builds/fedora/fedora_45/Dockerfile docker_builds/fedora
 
         - name: Run Container
-          run: docker run --rm \
-            -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" \
-            --env BUILD_NO="-$GITHUB_RUN_NUMBER" \
-            sdr4p-fedora45 /root/do_build.sh 'fedora-45'
+          run: docker run --rm -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" --env BUILD_NO="-$GITHUB_RUN_NUMBER" sdr4p-fedora45 /root/do_build.sh 'fedora-45'
 
         - name: Rename RPM Archive
           run: |
@@ -515,15 +505,10 @@ jobs:
             submodules: recursive
 
         - name: Create Docker Image
-          run: docker build -t sdr4p-fedora44 \
-            -f docker_builds/fedora/fedora_44/Dockerfile \
-            docker_builds/fedora
+          run: docker build -t sdr4p-fedora44 -f docker_builds/fedora/fedora_44/Dockerfile docker_builds/fedora
 
         - name: Run Container
-          run: docker run --rm \
-            -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" \
-            --env BUILD_NO="-$GITHUB_RUN_NUMBER" \
-            sdr4p-fedora44 /root/do_build.sh 'fedora-44'
+          run: docker run --rm -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" --env BUILD_NO="-$GITHUB_RUN_NUMBER" sdr4p-fedora44 /root/do_build.sh 'fedora-44'
 
         - name: Rename RPM Archive
           run: |
@@ -546,15 +531,10 @@ jobs:
             submodules: recursive
 
         - name: Create Docker Image
-          run: docker build -t sdr4p-fedora44 \
-            -f docker_builds/fedora/fedora_44/Dockerfile \
-            docker_builds/fedora
+          run: docker build -t sdr4p-fedora44 -f docker_builds/fedora/fedora_44/Dockerfile docker_builds/fedora
 
         - name: Run Container
-          run: docker run --rm \
-            -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" \
-            --env BUILD_NO="-$GITHUB_RUN_NUMBER" \
-            sdr4p-fedora44 /root/do_build.sh 'fedora-44'
+          run: docker run --rm -v "$GITHUB_WORKSPACE:/root/SDR4P:Z" --env BUILD_NO="-$GITHUB_RUN_NUMBER" sdr4p-fedora44 /root/do_build.sh 'fedora-44'
 
         - name: Rename RPM Archive
           run: |
