@@ -168,7 +168,7 @@ namespace audio_analyzer {
         void draw(std::function<void()> onClose = nullptr);
     private:
         std::mutex m_mutex;
-        std::mutex m_displayBufMutex;
+        std::shared_mutex m_displayBufMutex;
 
         std::shared_ptr<std::shared_mutex> m_shaderMutex;
         std::shared_ptr<std::vector<std::shared_ptr<Shader>>> m_shaders;
@@ -277,6 +277,10 @@ namespace audio_analyzer {
         void smoothFftDispBuf(rbuf::SharedRingBuffer<float>& ringBuf, float* fftBuf, float* fftWorkBuf, uint32_t size, std::chrono::steady_clock::time_point lastUpdate);
 
         void setColorMapValues(int idx);
+
+        bool renderWaveformTexture(const float* data, const audio_analyzer_gfx::WaveformShaderInput& shaderInput, GLuint outputTexture);
+        bool renderFftTexture(const float* data, const float* holdData, const audio_analyzer_gfx::FftShaderInput& shaderInput, std::shared_mutex& fftBufMutex, GLuint outputTexture);
+        bool renderWaterfallTexture(const float* data, const audio_analyzer_gfx::WfShaderInput& shaderInput, GLuint outputTexture);
     };
 
     class Manager {

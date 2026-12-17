@@ -7,18 +7,24 @@
 #include "Tracy.hpp"
 
 namespace style {
-    ImFont* baseFont;
-    ImFont* bigFont;
-    ImFont* hugeFont;
-    ImVector<ImWchar> baseRanges;
-    ImVector<ImWchar> numericRanges;
-    ImVector<ImWchar> hugeRanges;
 
 #ifndef __ANDROID__
     float uiScale = 1.0f;
 #else
     float uiScale = 3.0f;
 #endif
+
+    int buttonWidth_large = 35.0f * uiScale;
+    int buttonPadding_large = 2.0f;
+    int buttonWidth_regular = 25.0f * uiScale;
+    int buttonPadding_regular = 2.0f;
+
+    ImFont* baseFont;
+    ImFont* bigFont;
+    ImFont* hugeFont;
+    ImVector<ImWchar> baseRanges;
+    ImVector<ImWchar> numericRanges;
+    ImVector<ImWchar> hugeRanges;
 
     bool loadFonts(std::string resDir) {
         ZoneScoped;

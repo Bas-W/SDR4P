@@ -148,7 +148,7 @@ namespace audio_analyzer_gfx {
      * @param shaderInp Input (settings) to pass to the shader
      */
 
-    void drawFft(const float* data, const float* holdData, GLuint dataBuffer, GLuint holdDataBuffer, size_t size, const ComputeShaderParams& params, const fftShaderInput& shaderInp) {
+    void drawFft(const float* data, const float* holdData, GLuint dataBuffer, GLuint holdDataBuffer, size_t size, const ComputeShaderParams& params, const FftShaderInput& shaderInp) {
         ZoneScoped;
 
         if (!data || !holdData || !dataBuffer || !holdDataBuffer || !size || !params.texture || !params.shader) {
@@ -205,7 +205,7 @@ namespace audio_analyzer_gfx {
      * @param shaderInp Input (settings) to pass to the shader
      */
 
-    void drawWf(const float* data, const uint32_t* colorMapData, GLuint dataBuffer, GLuint colorMapBuffer, size_t size, size_t rowSize, size_t colorMapSize, const ComputeShaderParams& params, const wfShaderInput& shaderInp) {
+    void drawWf(const float* data, const uint32_t* colorMapData, GLuint dataBuffer, GLuint colorMapBuffer, size_t size, size_t rowSize, size_t colorMapSize, const ComputeShaderParams& params, const WfShaderInput& shaderInp) {
         ZoneScoped;
 
         if (!data || !dataBuffer || !size || !params.texture || !params.shader) {

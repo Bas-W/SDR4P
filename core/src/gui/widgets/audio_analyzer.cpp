@@ -4,6 +4,7 @@
 #include "imgui.h"
 #include "implot.h"
 #include "gui/colormaps.h"
+#include "gui/icons.h"
 #include "signal_path/signal_path.h"
 #include <filesystem>
 #include <fstream>
@@ -248,7 +249,7 @@ namespace audio_analyzer {
 
     void Analyzer::initColorMaps(std::shared_ptr<std::map<std::string, colormaps::Map>> colorMaps) {
         std::lock_guard<std::mutex> lock(m_mutex);
-        std::lock_guard<std::mutex> lockDispBuf(m_displayBufMutex);
+        std::unique_lock<std::shared_mutex> lockDispBuf(m_displayBufMutex);
         m_colorMaps = std::move(colorMaps);
         m_colorMapNames.clear();
         m_colorMapNames_str = "";
@@ -261,7 +262,7 @@ namespace audio_analyzer {
 
     void Analyzer::initDisplayBuffers(size_t waveformBufSize, size_t waterfallBinCount) {
         std::lock_guard<std::mutex> lock(m_mutex);
-        std::lock_guard<std::mutex> lockDispBuf(m_displayBufMutex);
+        std::unique_lock<std::shared_mutex> lockDispBuf(m_displayBufMutex);
         std::unique_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
         std::unique_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
 
@@ -321,7 +322,7 @@ namespace audio_analyzer {
 
     void Analyzer::freeDisplayBuffers() {
         std::lock_guard<std::mutex> lock(m_mutex);
-        std::lock_guard<std::mutex> lockDispBuf(m_displayBufMutex);
+        std::unique_lock<std::shared_mutex> lockDispBuf(m_displayBufMutex);
         std::unique_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
         std::unique_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
 
@@ -547,21 +548,21 @@ namespace audio_analyzer {
         ImGui::SameLine();
 
         ImGui::SetNextItemWidth(150 * style::uiScale);
-        if (ImGui::Combo("Render Mode##analyzer_renderMode", reinterpret_cast<int*>(&renderMode), RenderMode_str)) {
+        if (ImGui::Combo("Render Mode##analyzer_renderMode", reinterpret_cast<int *>(&renderMode), RenderMode_str)) {
             m_renderMode = renderMode;
         }
 
         if (renderMode == RenderMode_ImPlot) {
             ImGui::SameLine();
             ImGui::SetNextItemWidth(150 * style::uiScale);
-            if (ImGui::Combo("Freq. Axis Scaling##analyzer_dispMode", reinterpret_cast<int*>(&displayMode), DisplayMode_str)) {
+            if (ImGui::Combo("Freq. Axis Scaling##analyzer_dispMode", reinterpret_cast<int *>(&displayMode), DisplayMode_str)) {
                 m_displayMode = displayMode;
                 dispModeChanged = true;
             }
         } else {
             ImGui::SameLine();
             ImGui::SetNextItemWidth(150 * style::uiScale);
-            if (ImGui::Combo("Waterfall Color Map##analyzer_wfColorMap", reinterpret_cast<int*>(&wfColorMapId), m_colorMapNames_str.c_str())) {
+            if (ImGui::Combo("Waterfall Color Map##analyzer_wfColorMap", reinterpret_cast<int *>(&wfColorMapId), m_colorMapNames_str.c_str())) {
                 m_wfColorMapId = wfColorMapId;
                 wfColorMapIdChanged = true;
             }
@@ -574,426 +575,142 @@ namespace audio_analyzer {
             }
         }
 
-        double fftBinHz = static_cast<double>(sampleRate) / static_cast<double>(fftSize);
-        int usefulBins = fftSize / 2;
-
         lock.unlock();
 
-        if (ImGui::BeginChild("##analyzer_disp")) {
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+        if (ImGui::BeginChild("##analyzer_disp", ImGui::GetContentRegionAvail())) {
             ZoneScopedN("draw_analyzer_disp");
             if (displayBufSize > 0) {
-                std::lock_guard<std::mutex> lockDispBuf(m_displayBufMutex);
-
-                if (ImGui::BeginTable("##analyzer_table", 2)) {
-
-                    ImGui::TableNextRow();
-                    ImGui::TableNextColumn();
-
-                    if (renderMode == RenderMode_Shader) {
-                        ZoneScopedN("draw_analyzer_disp_waveformPlots_shader");
-
-                        ImVec2 spaceAvail = ImGui::GetContentRegionAvail();
-                        ImVec2 waveformDispSize;
-
-                        waveformDispSize.x = floor(spaceAvail.x - ImGui::GetStyle().ItemSpacing.x / 2.0f);
-                        if (isMono) {
-                            waveformDispSize.y = floor(spaceAvail.y);
-                        }
-                        else {
-                            waveformDispSize.y = floor((spaceAvail.y - ImGui::GetStyle().ItemSpacing.y) / 2.0f);
-                        }
-
-                        uint32_t newWaveformDispWidth = floor(waveformDispSize.x);
-                        uint32_t newWaveformDispHeight = floor(waveformDispSize.y);
-
-                        if (m_waveformDispWidth != newWaveformDispWidth || m_waveformDispHeight != newWaveformDispHeight) {
-                            m_waveformDispWidth = std::clamp(newWaveformDispWidth, waveformDisp_display_size_min, waveformDisp_display_size_max);
-                            m_waveformDispHeight = std::clamp(newWaveformDispHeight, waveformDisp_display_size_min, waveformDisp_display_size_max);
-                            setWaveformDispTexParams(m_waveformDispWidth, m_waveformDispHeight);
-                        }
-
-                        if (m_waveformGpuBufId && m_waveformTexIdL && m_waveformShader) {
-                            if (m_waveformShader && m_waveformShader->shader.m_shaderProgram) {
-                                m_waveformRingBufL.read(m_waveformDisplayBuf, 0, displayBufSize);
-
-                                audio_analyzer_gfx::ComputeShaderParams params{
-                                    m_waveformTexIdL,
-                                    m_waveformShader->shader.m_shaderProgram,
-                                    waveformDisp_shader_workgroup_width_default,
-                                    waveformDisp_shader_workgroup_height_default,
-                                    m_waveformDispWidth,
-                                    m_waveformDispHeight
-                                };
-
-                                audio_analyzer_gfx::WaveformShaderInput input{
-                                    -1.0f,
-                                    1.0f,
-                                    0.5f
-                                };
-
-                                audio_analyzer_gfx::drawWaveForm(m_waveformDisplayBuf, m_waveformGpuBufId, m_waveformDisplayBufSize, params, input);
-                            }
-                            ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_waveformTexIdL)), waveformDispSize);
-                        }
-                        if (!isMono) {
-                            if (m_waveformGpuBufId && m_waveformTexIdR && m_waveformShader) {
-                                if (m_waveformShader->shader.m_shaderProgram) {
-                                    m_waveformRingBufR.read(m_waveformDisplayBuf, 0, displayBufSize);
-
-                                    audio_analyzer_gfx::ComputeShaderParams params{
-                                        m_waveformTexIdR,
-                                        m_waveformShader->shader.m_shaderProgram,
-                                        waveformDisp_shader_workgroup_width_default,
-                                        waveformDisp_shader_workgroup_height_default,
-                                        m_waveformDispWidth,
-                                        m_waveformDispHeight
-                                    };
-
-                                    audio_analyzer_gfx::WaveformShaderInput input{
-                                        -1.0f,
-                                        1.0f,
-                                        0.5f
-                                    };
-
-                                    audio_analyzer_gfx::drawWaveForm(m_waveformDisplayBuf, m_waveformGpuBufId, m_waveformDisplayBufSize, params, input);
-                                }
-                                ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_waveformTexIdR)), waveformDispSize);
-                            }
-                        }
-                    }
-                    else {
-                        ImVec2 spaceAvail = ImGui::GetContentRegionAvail();
-                        static float ratiosWav[] = { 1, 1 };
-                        if (ImPlot::BeginSubplots("Waveform##analyzer_waveform_plots", isMono ? 1 : 2, 1, ImVec2(-1.0f, spaceAvail.y - ImGui::GetStyle().ItemSpacing.y),
-                                                  ImPlotSubplotFlags_ColMajor | ImPlotSubplotFlags_LinkAllX | ImPlotSubplotFlags_LinkAllY | ImPlotSubplotFlags_NoLegend, isMono ? 0 : ratiosWav)) {
-                            ZoneScopedN("draw_analyzer_disp_waveformPlots");
-                            if (ImPlot::BeginPlot(isMono ? "##analyzer_plot_waveform_l" : "Left##analyzer_plot_waveform_l", ImVec2(-1.0f, 0))) {
-                                ZoneScopedN("draw_analyzer_disp_waveformPlot_0");
-
-                                ImPlot::SetupAxis(ImAxis_X1, NULL, ImPlotAxisFlags_NoDecorations);
-                                ImPlot::SetupAxis(ImAxis_Y1, NULL, ImPlotAxisFlags_NoDecorations);
-
-                                ImPlot::SetupAxisLimitsConstraints(ImAxis_X1, 0, displayBufSize);
-
-                                ImPlot::SetupAxesLimits(0, displayBufSize, -1.5, 1.5, ImPlotCond_Once);
-
-                                m_waveformRingBufL.read(m_waveformDisplayBuf, 0, displayBufSize);
-                                ImPlot::PlotLine("##analyzer_plot_waveform_l", m_waveformDisplayBuf, displayBufSize);
-
-                                ImPlot::EndPlot();
-                            }
-
-                            if (!isMono) {
-                                if (ImPlot::BeginPlot("Right##analyzer_plot_waveform_l", ImVec2(-1.0f, 0))) {
-                                    ZoneScopedN("draw_analyzer_disp_waveformPlot_1");
-
-                                    ImPlot::SetupAxis(ImAxis_X1, NULL, ImPlotAxisFlags_NoDecorations);
-                                    ImPlot::SetupAxis(ImAxis_Y1, NULL, ImPlotAxisFlags_NoDecorations);
-
-                                    ImPlot::SetupAxisLimitsConstraints(ImAxis_X1, 0, displayBufSize);
-
-                                    ImPlot::SetupAxesLimits(0, displayBufSize, -1.5, 1.5, ImPlotCond_Once);
-
-                                    m_waveformRingBufR.read(m_waveformDisplayBuf, 0, displayBufSize);
-                                    ImPlot::PlotLine("##analyzer_plot_waveform_r", m_waveformDisplayBuf, displayBufSize);
-
-                                    ImPlot::EndPlot();
-                                }
-                            }
-                            ImPlot::EndSubplots();
-                        }
-                    }
-
-                    ImGui::TableNextColumn();
-
-                    if (renderMode == RenderMode_Shader) {
-                        ZoneScopedN("draw_analyzer_disp_fftPlots_shader");
-
-                        smoothFftDispBufs();
-
-                        ImVec2 spaceAvail = ImGui::GetContentRegionAvail();
-                        ImVec2 fftDispSize;
-                        ImVec2 wfDispSize;
-
-                        fftDispSize.y = floor(spaceAvail.y / 3.0f - ImGui::GetStyle().ItemSpacing.y * 1.5f);
-                        wfDispSize.y = floor(spaceAvail.y - fftDispSize.y - ImGui::GetStyle().ItemSpacing.y * 1.5f);
-                        if (isMono) {
-                            fftDispSize.x = floor(spaceAvail.x - ImGui::GetStyle().ItemSpacing.x / 2.0f);
-                            wfDispSize.x = floor(spaceAvail.x - ImGui::GetStyle().ItemSpacing.x / 2.0f);
-                        }
-                        else {
-                            fftDispSize.x = floor((spaceAvail.x - ImGui::GetStyle().ItemSpacing.x) / 2.0f);
-                            wfDispSize.x = floor((spaceAvail.x - ImGui::GetStyle().ItemSpacing.x) / 2.0f);
-                        }
-
-                        uint32_t newFftDispWidth = floor(fftDispSize.x);
-                        uint32_t newFftDispHeight = floor(fftDispSize.y);
-                        uint32_t newWfDispWidth = floor(wfDispSize.x);
-                        uint32_t newWfDispHeight = floor(wfDispSize.y);
-
-                        if (m_fftDispWidth != newFftDispWidth || m_fftDispHeight != newFftDispHeight) {
-                            m_fftDispWidth = std::clamp(newFftDispWidth, fftDisp_display_size_min, fftDisp_display_size_max);
-                            m_fftDispHeight = std::clamp(newFftDispHeight, fftDisp_display_size_min, fftDisp_display_size_max);
-                            setFftDispTexParams(m_fftDispWidth, m_fftDispHeight);
-                        }
-
-                        if (m_wfDispWidth != newWfDispWidth || m_wfDispHeight != newWfDispHeight) {
-                            m_wfDispWidth = std::clamp(newWfDispWidth, wfDisp_display_size_min, wfDisp_display_size_max);
-                            m_wfDispHeight = std::clamp(newWfDispHeight, wfDisp_display_size_min, wfDisp_display_size_max);
-                            setWfDispTexParams(m_wfDispWidth, m_wfDispHeight);
-                        }
-
-                        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetStyle().ItemSpacing.x / 2.0f);
-
-                        // Draw FFT
-                        if (m_fftGpuBufId && m_fftTexIdL && m_fftShader) {
-                            std::shared_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
-                            if (m_fftShader && m_fftShader->shader.m_shaderProgram) {
-                                audio_analyzer_gfx::ComputeShaderParams params{
-                                    m_fftTexIdL,
-                                    m_fftShader->shader.m_shaderProgram,
-                                    fftDisp_shader_workgroup_width_default,
-                                    fftDisp_shader_workgroup_height_default,
-                                    m_fftDispWidth,
-                                    m_fftDispHeight
-                                };
-
-                                audio_analyzer_gfx::fftShaderInput input{
-                                    -120.0f,
-                                    0.0f
-                                };
-
-                                audio_analyzer_gfx::drawFft(m_fftBufL, m_fftHoldBufL, m_fftGpuBufId, m_fftHoldGpuBufId, usefulBins, params, input);
-                            }
-                            ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdL)), fftDispSize);
-                        }
-                        if (!isMono) {
-                            if (m_fftGpuBufId && m_fftTexIdR && m_fftShader) {
-                                std::shared_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
-                                if (m_fftShader && m_fftShader->shader.m_shaderProgram) {
-                                    audio_analyzer_gfx::ComputeShaderParams params{
-                                        m_fftTexIdR,
-                                        m_fftShader->shader.m_shaderProgram,
-                                        fftDisp_shader_workgroup_width_default,
-                                        fftDisp_shader_workgroup_height_default,
-                                        m_fftDispWidth,
-                                        m_fftDispHeight
-                                    };
-
-                                    audio_analyzer_gfx::fftShaderInput input{
-                                        -120.0f,
-                                        0.0f
-                                    };
-
-                                    audio_analyzer_gfx::drawFft(m_fftBufR, m_fftHoldBufR, m_fftGpuBufId, m_fftHoldGpuBufId, usefulBins, params, input);
-                                }
-                                ImGui::SameLine();
-                                ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdR)), fftDispSize);
-                            }
-                        }
-
-                        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetStyle().ItemSpacing.x / 2.0f);
-
-                        // Draw waterfall
-                        if (m_wfGpuBufId && m_wfTexIdL && m_wfShader) {
-                            if (m_wfShader && m_wfShader->shader.m_shaderProgram) {
-                                m_waterfallRingBufL.read(m_waterfallDisplayBuf, 0, waterfallFreqBinCount * usefulBins);
-                                audio_analyzer_gfx::ComputeShaderParams params{
-                                    m_wfTexIdL,
-                                    m_wfShader->shader.m_shaderProgram,
-                                    wfDisp_shader_workgroup_width_default,
-                                    wfDisp_shader_workgroup_height_default,
-                                    m_wfDispWidth,
-                                    m_wfDispHeight
-                                };
-
-                                audio_analyzer_gfx::wfShaderInput input{
-                                    -120.0f,
-                                    0.0f
-                                };
-
-                                audio_analyzer_gfx::drawWf(m_waterfallDisplayBuf, m_colorMapValues.data(), m_wfGpuBufId, m_wfColorMapGpuBufId, waterfallFreqBinCount * usefulBins, usefulBins, m_colorMapValues.size(), params, input);
-                            }
-                            ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_wfTexIdL)), wfDispSize);
-                        }
-                        if (!isMono) {
-                            if (m_wfGpuBufId && m_wfTexIdR && m_wfShader) {
-                                if (m_wfShader && m_wfShader->shader.m_shaderProgram) {
-                                    m_waterfallRingBufR.read(m_waterfallDisplayBuf, 0, waterfallFreqBinCount * usefulBins);
-                                    audio_analyzer_gfx::ComputeShaderParams params{
-                                        m_wfTexIdR,
-                                        m_wfShader->shader.m_shaderProgram,
-                                        wfDisp_shader_workgroup_width_default,
-                                        wfDisp_shader_workgroup_height_default,
-                                        m_wfDispWidth,
-                                        m_wfDispHeight
-                                    };
-
-                                    audio_analyzer_gfx::wfShaderInput input{
-                                        -120.0f,
-                                        0.0f
-                                    };
-
-                                    audio_analyzer_gfx::drawWf(m_waterfallDisplayBuf, m_colorMapValues.data(), m_wfGpuBufId, m_wfColorMapGpuBufId, waterfallFreqBinCount * usefulBins, usefulBins, m_colorMapValues.size(), params, input);
-                                }
-                                ImGui::SameLine();
-                                ImGui::Image(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_wfTexIdR)), wfDispSize);
-                            }
-                        }
-                    }
-                    else {
-                        ImVec2 spaceAvail = ImGui::GetContentRegionAvail();
-                        static float ratiosSpec[] = { 1, 3 };
-                        if (ImPlot::BeginSubplots("Spectrum##analyzer_spectrum_plots", 2, isMono ? 1 : 2, ImVec2(-1.0f, spaceAvail.y - ImGui::GetStyle().ItemSpacing.y),
-                                                  ImPlotSubplotFlags_ColMajor | ImPlotSubplotFlags_LinkAllX | ImPlotSubplotFlags_NoLegend, ratiosSpec)) {
-                            ZoneScopedN("draw_analyzer_disp_fftPlots");
-
-                            if (m_fftBufL && m_processorL) {
-                                if (ImPlot::BeginPlot("##analyzer_plot_fft_l", ImVec2(-1.0f, -1.0f))) {
-                                    ZoneScopedN("draw_analyzer_disp_fftPlot_0");
-                                    m_processorL->readLatestFft(m_fftBufL, usefulBins);
-
-                                    ImPlot::SetupAxis(ImAxis_X1, "Hz", ImPlotAxisFlags_NoLabel | ImPlotAxisFlags_NoTickLabels | ImPlotAxisFlags_NoTickMarks);
-                                    ImPlot::SetupAxis(ImAxis_Y1, "dB");
-
-                                    ImPlot::SetupAxisScale(ImAxis_X1, displayMode == DisplayMode_log10 ? ImPlotScale_Log10 : ImPlotScale_Linear);
-
-                                    ImPlot::SetupAxisLimitsConstraints(ImAxis_X1, fftBinHz, sampleRate / 2.0);
-
-                                    ImPlot::SetupAxisLimits(ImAxis_X1, fftBinHz, sampleRate / 2.0, ImPlotCond_Once);
-                                    ImPlot::SetupAxisLimits(ImAxis_Y1, -120.0, 0.0, ImPlotCond_Once);
-
-                                    if (dispModeChanged) {
-                                        ImPlot::SetupAxisLimits(ImAxis_X1, fftBinHz, sampleRate / 2.0, ImPlotCond_Always);
-                                    }
-
-                                    ImPlot::PlotLine("##analyzer_plot_fft_l", m_fftBufL + 1, usefulBins - 1, fftBinHz);
-                                    ImPlot::PlotStems("##analyzer_plot_fft_l",
-                                                      m_fftBufL + 1, usefulBins - 1, -120, fftBinHz, 0, ImPlotStemsFlags_None);
-
-                                    ImPlot::EndPlot();
-                                }
-                            }
-
-                            if (m_waterfallDisplayBuf && m_processorL) {
-                                if (ImPlot::BeginPlot("##analyzer_plot_waterfall_l", ImVec2(-1.0f, -1.0f), ImPlotFlags_NoLegend)) {
-                                    ZoneScopedN("draw_analyzer_disp_waterfallPlot_0");
-
-                                    m_waterfallRingBufL.read(m_waterfallDisplayBuf, 0, waterfallFreqBinCount * usefulBins);
-
-                                    ImPlot::SetupAxis(ImAxis_Y1, "", ImPlotAxisFlags_NoDecorations);
-                                    ImPlot::SetupAxis(ImAxis_X1, "Hz", ImPlotAxisFlags_Foreground);
-
-                                    ImPlot::SetupAxisScale(ImAxis_X1, displayMode == DisplayMode_log10 ? ImPlotScale_Log10 : ImPlotScale_Linear);
-
-                                    ImPlot::SetupAxisLimitsConstraints(ImAxis_X1, fftBinHz, sampleRate / 2.0);
-                                    ImPlot::SetupAxisLimitsConstraints(ImAxis_Y1, -1, 0);
-
-                                    ImPlot::SetupAxisLimits(ImAxis_X1, fftBinHz, sampleRate / 2.0, ImPlotCond_Once);
-                                    ImPlot::SetupAxisLimits(ImAxis_Y1, -1, 0, ImPlotCond_Once);
-
-                                    if (dispModeChanged) {
-                                        ImPlot::SetupAxisLimits(ImAxis_X1, fftBinHz, sampleRate / 2.0, ImPlotCond_Always);
-                                    }
-
-                                    ImPlot::PushColormap(ImPlotColormap_Viridis);
-
-                                    ImPlot::PlotHeatmap("##analyzer_plot_waterfall_l",
-                                                        m_waterfallDisplayBuf,
-                                                        waterfallFreqBinCount,
-                                                        usefulBins,
-                                                        -100,
-                                                        -10,
-                                                        nullptr,
-                                                        ImPlotPoint(fftBinHz, 0),
-                                                        ImPlotPoint(sampleRate / 2.0, -1),
-                                                        ImPlotHeatmapFlags_None);
-
-                                    ImPlot::PopColormap();
-
-                                    ImPlot::EndPlot();
-                                }
-                            }
-
-                            if (!isMono) {
-                                if (m_fftBufR && m_processorR) {
-                                    if (ImPlot::BeginPlot("##analyzer_plot_fft_r", ImVec2(-1.0f, -1.0f))) {
-                                        ZoneScopedN("draw_analyzer_disp_fftPlot_1");
-                                        m_processorR->readLatestFft(m_fftBufR, usefulBins);
-
-                                        ImPlot::SetupAxis(ImAxis_X1, "Hz", ImPlotAxisFlags_NoLabel | ImPlotAxisFlags_NoTickLabels | ImPlotAxisFlags_NoTickMarks);
-                                        ImPlot::SetupAxis(ImAxis_Y1, "dB");
-
-                                        ImPlot::SetupAxisScale(ImAxis_X1, displayMode == DisplayMode_log10 ? ImPlotScale_Log10 : ImPlotScale_Linear);
-
-                                        ImPlot::SetupAxisLimitsConstraints(ImAxis_X1, fftBinHz, sampleRate / 2.0);
-
-                                        ImPlot::SetupAxisLimits(ImAxis_X1, fftBinHz, sampleRate / 2.0, ImPlotCond_Once);
-                                        ImPlot::SetupAxisLimits(ImAxis_Y1, -120.0, 0.0, ImPlotCond_Once);
-
-                                        if (dispModeChanged) {
-                                            ImPlot::SetupAxisLimits(ImAxis_X1, fftBinHz, sampleRate / 2.0, ImPlotCond_Always);
-                                        }
-
-                                        ImPlot::PlotLine("##analyzer_plot_fft_r", m_fftBufR + 1, usefulBins - 1, fftBinHz);
-                                        ImPlot::PlotStems("##analyzer_plot_fft_r",
-                                                          m_fftBufR + 1, usefulBins - 1, -120, fftBinHz, 0, ImPlotStemsFlags_None);
-
-                                        ImPlot::EndPlot();
-                                    }
-                                }
-
-                                if (m_waterfallDisplayBuf && m_processorR) {
-                                    if (ImPlot::BeginPlot("##analyzer_plot_waterfall_r", ImVec2(-1.0f, -1.0f), ImPlotFlags_NoLegend)) {
-                                        ZoneScopedN("draw_analyzer_disp_waterfallPlot_1");
-
-                                        m_waterfallRingBufR.read(m_waterfallDisplayBuf, 0, waterfallFreqBinCount * usefulBins);
-
-                                        ImPlot::SetupAxis(ImAxis_Y1, "", ImPlotAxisFlags_NoDecorations);
-                                        ImPlot::SetupAxis(ImAxis_X1, "Hz", ImPlotAxisFlags_Foreground);
-
-                                        ImPlot::SetupAxisScale(ImAxis_X1, displayMode == DisplayMode_log10 ? ImPlotScale_Log10 : ImPlotScale_Linear);
-
-                                        ImPlot::SetupAxisLimitsConstraints(ImAxis_X1, fftBinHz, sampleRate / 2.0);
-                                        ImPlot::SetupAxisLimitsConstraints(ImAxis_Y1, -1, 0);
-
-                                        ImPlot::SetupAxisLimits(ImAxis_X1, fftBinHz, sampleRate / 2.0, ImPlotCond_Once);
-                                        ImPlot::SetupAxisLimits(ImAxis_Y1, -1, 0, ImPlotCond_Once);
-
-                                        if (dispModeChanged) {
-                                            ImPlot::SetupAxisLimits(ImAxis_X1, fftBinHz, sampleRate / 2.0, ImPlotCond_Always);
-                                        }
-
-                                        ImPlot::PushColormap(ImPlotColormap_Viridis);
-
-                                        ImPlot::PlotHeatmap("##analyzer_plot_waterfall_r",
-                                                            m_waterfallDisplayBuf,
-                                                            waterfallFreqBinCount,
-                                                            usefulBins,
-                                                            -100,
-                                                            -10,
-                                                            nullptr,
-                                                            ImPlotPoint(fftBinHz, 0),
-                                                            ImPlotPoint(sampleRate / 2.0, -1),
-                                                            ImPlotHeatmapFlags_None);
-
-                                        ImPlot::PopColormap();
-
-                                        ImPlot::EndPlot();
-                                    }
-                                }
-                            }
-                            ImPlot::EndSubplots();
-                        }
-                    }
-                    ImGui::EndTable();
+                std::shared_lock<std::shared_mutex> lockDispBuf(m_displayBufMutex);
+
+                smoothFftDispBufs();
+
+                audio_analyzer_gfx::WaveformShaderInput waveformShaderInput{
+                    -1.0f,
+                    1.0f,
+                    0.5f
+                };
+
+                audio_analyzer_gfx::FftShaderInput fftShaderInput{
+                    -120.0f,
+                    0.0f
+                };
+
+                audio_analyzer_gfx::WfShaderInput waterfallShaderInput{
+                    -120.0f,
+                    0.0f
+                };
+
+                ImGuiWindow *window = ImGui::GetCurrentWindow();
+
+                ImGuiStyle style = ImGui::GetStyle();
+
+                ImVec2 spaceAvail = ImGui::GetContentRegionAvail();
+
+                ImVec2 waveformDispSize;
+                ImVec2 fftDispSize;
+                ImVec2 wfDispSize;
+
+                ImVec2 waveformDispPos;
+                ImVec2 waveformDispPosEnd;
+                ImVec2 fftDispPos;
+                ImVec2 fftDispPosEnd;
+                ImVec2 wfDispPos;
+                ImVec2 wfDispPosEnd;
+
+                ImVec2 waveformDispPosR;
+                ImVec2 waveformDispPosREnd;
+                ImVec2 fftDispPosR;
+                ImVec2 fftDispPosREnd;
+                ImVec2 wfDispPosR;
+                ImVec2 wfDispPosREnd;
+
+                waveformDispSize.x = floor((spaceAvail.x - style.ItemSpacing.x) / 2.0f);
+                fftDispSize.y = floor(spaceAvail.y / 3.0f);
+                wfDispSize.y = floor(spaceAvail.y - fftDispSize.y - style.ItemSpacing.y);
+
+                if (isMono) {
+                    waveformDispSize.y = floor(spaceAvail.y);
+                    fftDispSize.x = floor((spaceAvail.x - style.ItemSpacing.x) / 2.0f);
+                    wfDispSize.x = floor((spaceAvail.x - style.ItemSpacing.x) / 2.0f);
+
+                    waveformDispPos = ImVec2(floor(window->Pos.x), floor(window->Pos.y));
+                    fftDispPos = ImVec2(waveformDispPos.x + waveformDispSize.x + style.ItemSpacing.x, waveformDispPos.y);
+                    wfDispPos = ImVec2(fftDispPos.x, fftDispPos.y + fftDispSize.y + style.ItemSpacing.y);
+                } else {
+                    waveformDispSize.y = floor((spaceAvail.y - style.ItemSpacing.y) / 2.0f);
+                    fftDispSize.x = floor(((spaceAvail.x - style.ItemSpacing.x) / 2.0f - style.ItemSpacing.x) / 2.0f);
+                    wfDispSize.x = floor(((spaceAvail.x - style.ItemSpacing.x) / 2.0f - style.ItemSpacing.x) / 2.0f);
+
+                    waveformDispPos = ImVec2(floor(window->Pos.x), floor(window->Pos.y));
+                    waveformDispPosR = ImVec2(waveformDispPos.x, waveformDispPos.y + waveformDispSize.y + style.ItemSpacing.y);
+
+                    fftDispPos = ImVec2(waveformDispPos.x + waveformDispSize.x + style.ItemSpacing.x, window->Pos.y);
+                    fftDispPosR = ImVec2(fftDispPos.x + fftDispSize.x + style.ItemSpacing.x, fftDispPos.y);
+
+                    wfDispPos = ImVec2(fftDispPos.x, fftDispPos.y + fftDispSize.y + style.ItemSpacing.y);
+                    wfDispPosR = ImVec2(fftDispPosR.x, wfDispPos.y);
+
+                    waveformDispPosREnd = ImVec2(waveformDispPosR.x + waveformDispSize.x, waveformDispPosR.y + waveformDispSize.y);
+                    fftDispPosREnd = ImVec2(fftDispPosR.x + fftDispSize.x, fftDispPosR.y + fftDispSize.y);
+                    wfDispPosREnd = ImVec2(wfDispPosR.x + wfDispSize.x, wfDispPosR.y + wfDispSize.y);
                 }
-            }
-            else {
+
+                waveformDispPosEnd = ImVec2(waveformDispPos.x + waveformDispSize.x, waveformDispPos.y + waveformDispSize.y);
+                fftDispPosEnd = ImVec2(fftDispPos.x + fftDispSize.x, fftDispPos.y + fftDispSize.y);
+                wfDispPosEnd = ImVec2(wfDispPos.x + wfDispSize.x, wfDispPos.y + wfDispSize.y);
+
+                if (m_waveformDispWidth != static_cast<uint32_t>(waveformDispSize.x) || m_waveformDispHeight != static_cast<uint32_t>(waveformDispSize.y)) {
+                    m_waveformDispWidth = std::clamp(static_cast<uint32_t>(waveformDispSize.x), waveformDisp_display_size_min, waveformDisp_display_size_max);
+                    m_waveformDispHeight = std::clamp(static_cast<uint32_t>(waveformDispSize.y), waveformDisp_display_size_min, waveformDisp_display_size_max);
+                    setWaveformDispTexParams(m_waveformDispWidth, m_waveformDispHeight);
+                }
+
+                if (m_fftDispWidth != static_cast<uint32_t>(fftDispSize.x) || m_fftDispHeight != static_cast<uint32_t>(fftDispSize.y)) {
+                    m_fftDispWidth = std::clamp(static_cast<uint32_t>(fftDispSize.x), fftDisp_display_size_min, fftDisp_display_size_max);
+                    m_fftDispHeight = std::clamp(static_cast<uint32_t>(fftDispSize.y), fftDisp_display_size_min, fftDisp_display_size_max);
+                    setFftDispTexParams(m_fftDispWidth, m_fftDispHeight);
+                }
+
+                if (m_wfDispWidth != static_cast<uint32_t>(wfDispSize.x) || m_wfDispHeight != static_cast<uint32_t>(wfDispSize.y)) {
+                    m_wfDispWidth = std::clamp(static_cast<uint32_t>(wfDispSize.x), wfDisp_display_size_min, wfDisp_display_size_max);
+                    m_wfDispHeight = std::clamp(static_cast<uint32_t>(wfDispSize.y), wfDisp_display_size_min, wfDisp_display_size_max);
+                    setWfDispTexParams(m_wfDispWidth, m_wfDispHeight);
+                }
+
+                // Render textures
+                m_waveformRingBufL.read(m_waveformDisplayBuf, 0, displayBufSize);
+                m_waterfallRingBufL.read(m_waterfallDisplayBuf, 0, waterfallFreqBinCount * m_fftSize / 2);
+                renderWaveformTexture(m_waveformDisplayBuf, waveformShaderInput, m_waveformTexIdL);
+                renderFftTexture(m_fftBufL, m_fftHoldBufL, fftShaderInput, m_fftBufMtxL, m_fftTexIdL);
+                renderWaterfallTexture(m_waterfallDisplayBuf, waterfallShaderInput, m_wfTexIdL);
+                if (!isMono) {
+                    m_waveformRingBufR.read(m_waveformDisplayBuf, 0, displayBufSize);
+                    m_waterfallRingBufR.read(m_waterfallDisplayBuf, 0, waterfallFreqBinCount * m_fftSize / 2);
+                    renderWaveformTexture(m_waveformDisplayBuf, waveformShaderInput, m_waveformTexIdR);
+                    renderFftTexture(m_fftBufR, m_fftHoldBufR, fftShaderInput, m_fftBufMtxR, m_fftTexIdR);
+                    renderWaterfallTexture(m_waterfallDisplayBuf, waterfallShaderInput, m_wfTexIdR);
+                }
+
+                // Draw graphs
+                if (isMono) {
+                    window->DrawList->AddImage(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_waveformTexIdL)), waveformDispPos, waveformDispPosEnd);
+                    window->DrawList->AddImage(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdL)), fftDispPos, fftDispPosEnd);
+                    window->DrawList->AddImage(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_wfTexIdL)), wfDispPos, wfDispPosEnd);
+                } else {
+                    window->DrawList->AddImage(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_waveformTexIdL)), waveformDispPos, waveformDispPosEnd);
+                    window->DrawList->AddImage(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_waveformTexIdR)), waveformDispPosR, waveformDispPosREnd);
+                    window->DrawList->AddImage(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdL)), fftDispPos, fftDispPosEnd);
+                    window->DrawList->AddImage(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_fftTexIdR)), fftDispPosR, fftDispPosREnd);
+                    window->DrawList->AddImage(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_wfTexIdL)), wfDispPos, wfDispPosEnd);
+                    window->DrawList->AddImage(reinterpret_cast<ImTextureID>(static_cast<uintptr_t>(m_wfTexIdR)), wfDispPosR, wfDispPosREnd);
+                }
+            } else {
                 ImGui::Text("no data");
             }
         }
         ImGui::EndChild();
+        ImGui::PopStyleVar();
 
         if (wfColorMapIdChanged) {
             setColorMapValues(wfColorMapId);
@@ -1166,6 +883,101 @@ namespace audio_analyzer {
         audio_analyzer_gfx::setGpuBufParams(m_wfColorMapGpuBufId, entryCount * sizeof(uint32_t));
     }
 
+    bool Analyzer::renderWaveformTexture(
+        const float* data,
+        const audio_analyzer_gfx::WaveformShaderInput& shaderInput,
+        GLuint outputTexture) {
+        ZoneScoped;
+
+        std::shared_lock<std::shared_mutex> displayBufLock(m_displayBufMutex);
+        std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
+
+        if (!(data && outputTexture && m_waveformGpuBufId &&
+              m_waveformShader && m_waveformShader->shader.m_shaderProgram)) {
+            return false;
+        }
+
+        audio_analyzer_gfx::ComputeShaderParams params{
+            outputTexture,
+            m_waveformShader->shader.m_shaderProgram,
+            waveformDisp_shader_workgroup_width_default,
+            waveformDisp_shader_workgroup_height_default,
+            m_waveformDispWidth,
+            m_waveformDispHeight
+        };
+
+        audio_analyzer_gfx::drawWaveForm(
+            data, m_waveformGpuBufId, m_waveformDisplayBufSize,
+            params, shaderInput);
+
+        return true;
+    }
+
+    bool Analyzer::renderFftTexture(
+        const float* data,
+        const float* holdData,
+        const audio_analyzer_gfx::FftShaderInput& shaderInput,
+        std::shared_mutex& fftBufMutex,
+        GLuint outputTexture) {
+        ZoneScoped;
+
+        std::shared_lock<std::shared_mutex> displayBufLock(m_displayBufMutex);
+        std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
+        std::shared_lock<std::shared_mutex> fftBufLock(fftBufMutex);
+
+        if (!(data && holdData && outputTexture && m_fftGpuBufId &&
+              m_fftShader && m_fftShader->shader.m_shaderProgram)) {
+            return false;
+        }
+
+        audio_analyzer_gfx::ComputeShaderParams params{
+            outputTexture,
+            m_fftShader->shader.m_shaderProgram,
+            fftDisp_shader_workgroup_width_default,
+            fftDisp_shader_workgroup_height_default,
+            m_fftDispWidth,
+            m_fftDispHeight
+        };
+
+        audio_analyzer_gfx::drawFft(
+            data, holdData, m_fftGpuBufId,
+            m_fftHoldGpuBufId, m_fftSize / 2, params, shaderInput);
+
+        return true;
+    }
+
+    bool Analyzer::renderWaterfallTexture(
+        const float* data,
+        const audio_analyzer_gfx::WfShaderInput& shaderInput,
+        GLuint outputTexture) {
+        ZoneScoped;
+
+        std::shared_lock<std::shared_mutex> displayBufLock(m_displayBufMutex);
+        std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
+
+        if (!(data && outputTexture && m_wfGpuBufId && m_wfShader &&
+              m_wfShader->shader.m_shaderProgram)) {
+            return false;
+        }
+
+        audio_analyzer_gfx::ComputeShaderParams params{
+            outputTexture,
+            m_wfShader->shader.m_shaderProgram,
+            wfDisp_shader_workgroup_width_default,
+            wfDisp_shader_workgroup_height_default,
+            m_wfDispWidth,
+            m_wfDispHeight
+        };
+
+        audio_analyzer_gfx::drawWf(
+            data, m_colorMapValues.data(),
+            m_wfGpuBufId, m_wfColorMapGpuBufId,
+            m_waterfallBinCount * m_fftSize / 2, m_fftSize / 2,
+            m_colorMapValues.size(), params, shaderInput);
+
+        return true;
+    }
+
     void Manager::init() {
         flog::info("Initializing Audio Analyzer...");
 
@@ -1316,14 +1128,13 @@ namespace audio_analyzer {
         handleAnalyzerRemoval();
         ZoneScopedN("draw_analyzer_menu");
         if (ImGui::BeginChild("Audio Analyzer")) {
+            ImVec2 btnSize(style::buttonWidth_regular - style::buttonPadding_regular * 2, style::buttonWidth_regular - style::buttonPadding_regular * 2);
+            ImVec2 analyzersWindowSize = ImGui::GetContentRegionAvail();
+            analyzersWindowSize.y -= (btnSize.y + ImGui::GetStyle().ItemSpacing.y * 3.0f);
 
-            if (ImGui::Button("Add Analyzer")) {
-                addAnalyzer();
-            }
-
-            if (ImGui::BeginChild("Analyzers")) {
-                const int count = m_analyzers.size();
+            if (ImGui::BeginChild("Analyzers", analyzersWindowSize)) {
                 const float heightAvail = ImGui::GetContentRegionAvail().y;
+                const int count = m_analyzers.size();
                 const float analyzerHeight = std::max(heightAvail / count - ImGui::GetStyle().ItemSpacing.y, analyzer_display_size_min);
                 for (int i = 0; i < count; i++) {
                     std::shared_ptr<Analyzer> analyzer = m_analyzers.at(i);
@@ -1334,6 +1145,19 @@ namespace audio_analyzer {
                 }
             }
             ImGui::EndChild();
+
+            ImGui::Separator();
+
+            ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - btnSize.x) / 2.0f);
+            if (ImGui::ImageButton(icons::ADD, btnSize, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f),
+                                   style::buttonPadding_large, ImVec4(0, 0, 0, 0),
+                                   ImGui::GetStyleColorVec4(ImGuiCol_Text))) {
+                addAnalyzer();
+            }
+
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("Add Analyzer");
+            }
         }
         ImGui::EndChild();
     }
