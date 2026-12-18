@@ -128,7 +128,7 @@ namespace audio_analyzer_gfx {
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 
         int groupsX = (params.textureSize_x + params.workGroupSize_x - 1) / params.workGroupSize_x;
-        int groupsY = (params.textureSize_y + params.workGroupSize_y - 1) / params.workGroupSize_y;
+        int groupsY = 1;
         int groupsZ = 1;
 
         glDispatchCompute(groupsX, groupsY, groupsZ);

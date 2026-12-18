@@ -53,7 +53,7 @@ public:
 private:
     static void vfoAddedHandler(VFOManager::VFO* vfo, void* ctx);
     void resetLayout();
-    static void drawGeneralsettingsMenu(void* ctx);
+    static void drawDebugMenu(void* ctx);
     static void drawDisplaysettingsMenu(void* ctx);
 
     // FFT Variables

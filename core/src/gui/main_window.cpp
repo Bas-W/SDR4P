@@ -98,7 +98,7 @@ void MainWindow::init() {
     gui::menu.registerEntry("Module Manager", module_manager_menu::draw, NULL);
 
     // Register general settings
-    gui::settingsMenu.registerEntry("Debug", settings_menu::settingsMenuType_regular, false, drawGeneralsettingsMenu, this);
+    gui::settingsMenu.registerEntry("Debug", settings_menu::settingsMenuType_regular, false, drawDebugMenu, this);
 
     // Register display settings
     gui::settingsMenu.registerEntry("Layout", settings_menu::settingsMenuType_visual, true, drawDisplaysettingsMenu, this);
@@ -319,16 +319,21 @@ void MainWindow::resetLayout() {
     core::configManager.release(true);
 }
 
-void MainWindow::drawGeneralsettingsMenu(void* ctx) {
+void MainWindow::drawDebugMenu(void* ctx) {
     ZoneScoped;
     MainWindow* _this = (MainWindow*)ctx;
 
         ImGui::Text("Frame time: %.3f ms/frame", ImGui::GetIO().DeltaTime * 1000.0f);
         ImGui::Text("Framerate: %.1f FPS", ImGui::GetIO().Framerate);
         ImGui::Text("Center Frequency: %.0f Hz", gui::waterfall.getCenterFrequency());
-        ImGui::Text("Source name: %s", _this->sourceName.c_str());
-        ImGui::Checkbox("Show demo window", &_this->showDemoWindow);
-        ImGui::Text("ImGui version: %s", ImGui::GetVersion());
+    ImGui::Text("Source name: %s", _this->sourceName.c_str());
+    ImGui::Text("ImGui version: %s", ImGui::GetVersion());
+    ImGui::Text("OpenGL info: GL_VENDOR = \"%s\"\nGL_RENDERER = \"%s\"\nGL_VERSION = \"%s\"",
+                (const char *) glGetString(GL_VENDOR),
+                (const char *) glGetString(GL_RENDERER),
+                (const char *) glGetString(GL_VERSION));
+
+    ImGui::Checkbox("Show demo window", &_this->showDemoWindow);
 
         // ImGui::Checkbox("Bypass buffering", &sigpath::iqFrontEnd.inputBuffer.bypass);
 

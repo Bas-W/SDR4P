@@ -34,8 +34,8 @@ namespace audio_analyzer {
     constexpr uint32_t waveformDisp_display_size_max = 4096;
     constexpr uint32_t waveformDisp_display_width_default = 1024;
     constexpr uint32_t waveformDisp_display_height_default = 512;
-    constexpr uint32_t waveformDisp_shader_workgroup_width_default = 1;
-    constexpr uint32_t waveformDisp_shader_workgroup_height_default = 64;
+    constexpr uint32_t waveformDisp_shader_workgroup_width_default = 64;
+    constexpr uint32_t waveformDisp_shader_workgroup_height_default = 1;
 
     constexpr uint32_t fftDisp_display_size_min = 32;
     constexpr uint32_t fftDisp_display_size_max = 4096;

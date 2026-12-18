@@ -1,6 +1,6 @@
 #version 310 es
 
-layout(local_size_x = 1, local_size_y = 64) in;
+layout(local_size_x = 64, local_size_y = 1) in;
 
 layout(rgba8, binding = 0) uniform writeonly highp image2D outputTexture;
 
@@ -17,7 +17,7 @@ void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(outputTexture);
 
-    if (pixel.x >= size.x || pixel.y >= size.y) {
+    if (pixel.x >= size.x) {
         return;
     }
 
@@ -25,7 +25,9 @@ void main() {
     vec4 waveformColor = vec4(0.3, 0.4, 0.8, 1.0);
 
     if (sampleCount <= 0 || maxVal <= minVal) {
-        imageStore(outputTexture, pixel, backgroundColor);
+        for (int i = 0; i < size.y; i++){
+            imageStore(outputTexture, ivec2(pixel.x, i), backgroundColor);
+        }
         return;
     }
 
@@ -61,18 +63,18 @@ void main() {
     float normalizedAvg = (float(binTotal) / float(endSample - startSample) - minVal) / valueRange;
     float normalizedMin = (binMin - minVal) / valueRange;
     float normalizedMax = (binMax - minVal) / valueRange;
-    float avgY = (1.0 - normalizedAvg) * float(size.y - 1);
     float waveformYMin = (1.0 - normalizedMin) * float(size.y - 1);
     float waveformYMax = (1.0 - normalizedMax) * float(size.y - 1);
 
     float centerNormalized = (centerValue - minVal) / valueRange;
-    float centerY = (1.0 - centerNormalized) * float(size.y - 1);
 
-    vec4 color = backgroundColor;
+    vec4 color;
 
-    if (float(pixel.y) >= waveformYMax && float(pixel.y) <= waveformYMin) {
-        color = waveformColor;
+    for (int i = 0; i < size.y; i++){
+        color = backgroundColor;
+        if (float(i) >= waveformYMax && float(i) <= waveformYMin) {
+            color = waveformColor;
+        }
+        imageStore(outputTexture, ivec2(pixel.x, i), color);
     }
-
-    imageStore(outputTexture, pixel, color);
 }

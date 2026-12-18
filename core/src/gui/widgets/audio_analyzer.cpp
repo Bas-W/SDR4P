@@ -858,6 +858,7 @@ namespace audio_analyzer {
     }
 
     void Analyzer::setColorMapValues(int idx) {
+        ZoneScoped;
         if (m_colorMaps->empty() || idx >= m_colorMaps->size()) {
             flog::error("setColorMapValues: invalid idx or empty \"colorMaps\" map");
             return;
