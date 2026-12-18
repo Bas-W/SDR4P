@@ -2,7 +2,7 @@
 
 // @TODO: add configurable segments (# bars, freq range per bar)
 
-layout(local_size_x = 1, local_size_y = 64) in;
+layout(local_size_x = 64, local_size_y = 1) in;
 
 layout(rgba8, binding = 0) uniform writeonly highp image2D outputTexture;
 
@@ -22,7 +22,7 @@ void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(outputTexture);
 
-    if (pixel.x >= size.x || pixel.y >= size.y) {
+    if (pixel.x >= size.x) {
         return;
     }
 
@@ -32,7 +32,9 @@ void main() {
     vec4 color = backgroundColor;
 
     if (sampleCount <= 0 || maxVal <= minVal) {
-        imageStore(outputTexture, pixel, backgroundColor);
+        for (int i = 0; i < size.y; i++){
+            imageStore(outputTexture, ivec2(pixel.x, i), backgroundColor);
+        }
         return;
     }
 
@@ -83,10 +85,14 @@ void main() {
         float holdYMin = (1.0 - holdNormalizedMin) * float(size.y - 1);
         float holdYMax = (1.0 - holdNormalizedMax) * float(size.y - 1);
 
-        if (pixel.y >= int(round(holdYMax)) && pixel.y <= int(round(holdYMin))){
-            color = holdColor;
-        } else if (pixel.y >= int(round(yMax)) && pixel.y <= int(round(yMin))) {
-            color = lineColor;
+        for (int i = 0; i < size.y; i++){
+            color = backgroundColor;
+            if (i >= int(round(holdYMax)) && i <= int(round(holdYMin))){
+                color = holdColor;
+            } else if (i >= int(round(yMax)) && i <= int(round(yMin))) {
+                color = lineColor;
+            }
+            imageStore(outputTexture, ivec2(pixel.x, i), color);
         }
 
     } else {
@@ -106,20 +112,23 @@ void main() {
         vec2 holdPxLo = vec2(float(sampleLo) / float(sampleCount) * float(size.x), (1.0f - (holdValLo - minVal) / valueRange) * float(size.y - 1));
         vec2 holdPxHi = vec2(float(sampleHi) / float(sampleCount) * float(size.x), (1.0f - (holdValHi - minVal) / valueRange) * float(size.y - 1));
 
-        float dist = abs((pxHi.y - pxLo.y) * float(pixel.x) - (pxHi.x - pxLo.x) * float(pixel.y) + pxHi.x * pxLo.y - pxHi.y * pxLo.x) /
-        sqrt((pxHi.y - pxLo.y) * (pxHi.y - pxLo.y) + (pxHi.x - pxLo.x) * (pxHi.x - pxLo.x));
+        for (int i = 0; i < size.y; i++){
+            color = backgroundColor;
 
-        float holdDist = abs((holdPxHi.y - holdPxLo.y) * float(pixel.x) - (holdPxHi.x - holdPxLo.x) * float(pixel.y) + holdPxHi.x * holdPxLo.y - holdPxHi.y * holdPxLo.x) /
-        sqrt((holdPxHi.y - holdPxLo.y) * (holdPxHi.y - holdPxLo.y) + (holdPxHi.x - holdPxLo.x) * (holdPxHi.x - holdPxLo.x));
+            float dist = abs((pxHi.y - pxLo.y) * float(pixel.x) - (pxHi.x - pxLo.x) * float(i) + pxHi.x * pxLo.y - pxHi.y * pxLo.x) /
+            sqrt((pxHi.y - pxLo.y) * (pxHi.y - pxLo.y) + (pxHi.x - pxLo.x) * (pxHi.x - pxLo.x));
 
-        if (min(dist, holdDist) <= 0.5f){
-            if (dist < holdDist) {
-                color = lineColor;
-            } else {
-                color = holdColor;
+            float holdDist = abs((holdPxHi.y - holdPxLo.y) * float(pixel.x) - (holdPxHi.x - holdPxLo.x) * float(i) + holdPxHi.x * holdPxLo.y - holdPxHi.y * holdPxLo.x) /
+            sqrt((holdPxHi.y - holdPxLo.y) * (holdPxHi.y - holdPxLo.y) + (holdPxHi.x - holdPxLo.x) * (holdPxHi.x - holdPxLo.x));
+
+            if (min(dist, holdDist) <= 0.5f){
+                if (dist < holdDist) {
+                    color = lineColor;
+                } else {
+                    color = holdColor;
+                }
             }
+            imageStore(outputTexture, ivec2(pixel.x, i), color);
         }
     }
-
-    imageStore(outputTexture, pixel, color);
 }
