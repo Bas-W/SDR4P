@@ -31,7 +31,7 @@ namespace shader_manager {
             try {
                 if (std::filesystem::is_regular_file(shaderFilePath) &&
                     std::filesystem::is_regular_file(shaderInfoFilePath)) {
-                    flog::info("Shader Manager: shader found in directory \"{}\"", searchDir);
+                    flog::info("Shader Manager: shader found in directory \"{}\"", searchDir.generic_string());
 
                     std::shared_ptr<Shader> shader = std::make_shared<Shader>();
 
