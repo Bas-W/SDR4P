@@ -214,6 +214,8 @@ namespace audio_analyzer {
     void Analyzer::init() {
         std::lock_guard<std::mutex> lock(m_mutex);
 
+        initShaders();
+
         m_audioStreams.clear();
         auto names = sigpath::sinkManager.getStreamNames();
         for (const auto& name : names) {
@@ -394,25 +396,10 @@ namespace audio_analyzer {
         audio_analyzer_gfx::freeTexture2D(&m_wfTexIdR);
     }
 
-    // @TODO: temporary hack, implement proper system
-    void Analyzer::initShaders(const std::shared_ptr<std::vector<std::shared_ptr<Shader>>>& shaders, const std::shared_ptr<std::shared_mutex>& shaderMutex) {
-        m_shaderMutex = shaderMutex;
-        std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
-
-        m_shaders = shaders;
-        for (int i = 0; i < m_shaders->size(); i++) {
-            if (m_shaders->at(i)->name == "Default") {
-                if (m_shaders->at(i)->category == "waveform") {
-                    m_waveformShader = m_shaders->at(i);
-                }
-                if (m_shaders->at(i)->category == "fft_line") {
-                    m_fftShader = m_shaders->at(i);
-                }
-                if (m_shaders->at(i)->category == "waterfall") {
-                    m_wfShader = m_shaders->at(i);
-                }
-            }
-        }
+    void Analyzer::initShaders() {
+        m_waveformShader = core::getShaderManager().getShader("Default", "audio/waveform");
+        m_fftShader = core::getShaderManager().getShader("Default", "audio/fft_line");
+        m_wfShader = core::getShaderManager().getShader("Default", "audio/waterfall");
     }
 
     void Analyzer::setWaveformDispTexParams(uint32_t width, uint32_t height) {
@@ -515,7 +502,6 @@ namespace audio_analyzer {
     void Analyzer::draw(std::function<void()> onClose) {
         ZoneScopedN("draw_analyzer");
         std::unique_lock<std::mutex> lock(m_mutex);
-        std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
 
         bool isMono = m_mono;
         DisplayMode displayMode = m_displayMode;
@@ -891,20 +877,17 @@ namespace audio_analyzer {
         ZoneScoped;
 
         std::shared_lock<std::shared_mutex> displayBufLock(m_displayBufMutex);
-        std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
 
         if (!(data && outputTexture && m_waveformGpuBufId &&
-              m_waveformShader && m_waveformShader->shader.m_shaderProgram)) {
+              m_waveformShader && m_waveformShader->shader.getShaderProgram())) {
             return false;
         }
 
         audio_analyzer_gfx::ComputeShaderParams params{
             outputTexture,
-            m_waveformShader->shader.m_shaderProgram,
-            waveformDisp_shader_workgroup_width_default,
-            waveformDisp_shader_workgroup_height_default,
             m_waveformDispWidth,
-            m_waveformDispHeight
+            m_waveformDispHeight,
+            m_waveformShader
         };
 
         audio_analyzer_gfx::drawWaveForm(
@@ -923,21 +906,18 @@ namespace audio_analyzer {
         ZoneScoped;
 
         std::shared_lock<std::shared_mutex> displayBufLock(m_displayBufMutex);
-        std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
         std::shared_lock<std::shared_mutex> fftBufLock(fftBufMutex);
 
         if (!(data && holdData && outputTexture && m_fftGpuBufId &&
-              m_fftShader && m_fftShader->shader.m_shaderProgram)) {
+              m_fftShader && m_fftShader->shader.getShaderProgram())) {
             return false;
         }
 
         audio_analyzer_gfx::ComputeShaderParams params{
             outputTexture,
-            m_fftShader->shader.m_shaderProgram,
-            fftDisp_shader_workgroup_width_default,
-            fftDisp_shader_workgroup_height_default,
             m_fftDispWidth,
-            m_fftDispHeight
+            m_fftDispHeight,
+            m_fftShader
         };
 
         audio_analyzer_gfx::drawFft(
@@ -954,20 +934,17 @@ namespace audio_analyzer {
         ZoneScoped;
 
         std::shared_lock<std::shared_mutex> displayBufLock(m_displayBufMutex);
-        std::shared_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
 
         if (!(data && outputTexture && m_wfGpuBufId && m_wfShader &&
-              m_wfShader->shader.m_shaderProgram)) {
+              m_wfShader->shader.getShaderProgram())) {
             return false;
         }
 
         audio_analyzer_gfx::ComputeShaderParams params{
             outputTexture,
-            m_wfShader->shader.m_shaderProgram,
-            wfDisp_shader_workgroup_width_default,
-            wfDisp_shader_workgroup_height_default,
             m_wfDispWidth,
-            m_wfDispHeight
+            m_wfDispHeight,
+            m_wfShader
         };
 
         audio_analyzer_gfx::drawWf(
@@ -982,13 +959,7 @@ namespace audio_analyzer {
     void Manager::init() {
         flog::info("Initializing Audio Analyzer...");
 
-        m_shaderMutex = std::make_shared<std::shared_mutex>();
-
         m_colorMaps = std::make_shared<std::map<std::string, colormaps::Map>>(colormaps::maps);
-        m_shaders = std::make_shared<std::vector<std::shared_ptr<Shader>>>();
-        m_shaderCategories = std::make_shared<std::vector<std::string>>();
-
-        loadShaders(true);
     }
 
     void Manager::end() {
@@ -1000,115 +971,10 @@ namespace audio_analyzer {
         return;
     }
 
-    void Manager::loadShaders(bool clear) {
-        core::configManager.acquire();
-        std::string resDir = core::configManager.conf["resourcesDirectory"];
-        core::configManager.release();
-
-        std::string shaderDir = resDir + "/shaders/audio";
-
-        flog::info("Audio Analyzer: loading shaders at \"{}\"", shaderDir);
-
-        if (!std::filesystem::is_directory(shaderDir)) {
-            flog::error("Failed to load shaders: shader directory at \"{}\" does not exist or is not a directory", shaderDir);
-            return;
-        }
-
-        std::unique_lock<std::shared_mutex> shaderLock(*m_shaderMutex);
-
-        if (clear) {
-            m_shaders->clear();
-            m_shaderCategories->clear();
-        }
-
-        for (const auto& dir : std::filesystem::directory_iterator(shaderDir)) {
-            std::string category = dir.path().filename().generic_string();
-            if (std::find(m_shaderCategories->begin(), m_shaderCategories->end(), category) == m_shaderCategories->end()) {
-                m_shaderCategories->push_back(category);
-            }
-
-            for (const auto& subDir : std::filesystem::directory_iterator(dir)) {
-                std::string shaderDirPath = subDir.path().generic_string();
-                std::string shaderFilePath = shaderDirPath + "/" + shader_fileName;
-                std::string shaderInfoFilePath = shaderDirPath + "/" + shader_info_fileName;
-
-                flog::info("Loading shader in directory \"{}\"", shaderDirPath);
-
-                if (!std::filesystem::is_regular_file(shaderFilePath)) {
-                    flog::error("Failed to load shader in directory \"{}\": no shader file", shaderDirPath);
-                    continue;
-                }
-
-                if (!std::filesystem::is_regular_file(shaderInfoFilePath)) {
-                    flog::error("Failed to load shader in directory \"{}\": no info file", shaderDirPath);
-                    continue;
-                }
-
-                std::ifstream infoFile(shaderInfoFilePath);
-                json data;
-                infoFile >> data;
-                infoFile.close();
-
-                if (!data.contains("name")) {
-                    flog::error("Failed to load shader: info file missing \"name\" key");
-                    continue;
-                }
-
-                if (!data["name"].is_string()) {
-                    flog::error("Failed to load shader: info file \"name\" key is not a string");
-                    continue;
-                }
-
-                if (!data.contains("description")) {
-                    flog::error("Failed to load shader: info file missing \"description\" key");
-                    continue;
-                }
-
-                if (!data["description"].is_string()) {
-                    flog::error("Failed to load shader: info file \"description\" key is not a string");
-                    continue;
-                }
-
-                std::FILE* shaderFile = fopen(shaderFilePath.c_str(), "r");
-                if (!shaderFile) {
-                    flog::error("Failed to load shader: shader file could not be loaded");
-                    continue;
-                }
-
-                std::shared_ptr<Shader> shader = std::make_shared<Shader>();
-
-                // Find existing shader
-                for (auto& entry : *m_shaders) {
-                    if (entry->name == data["name"] && entry->category == category) {
-                        entry->description = data["description"];
-                        if (!entry->shader.load(shaderFile)) {
-                            flog::error("Failed to load shader: shader program could not be loaded");
-                        }
-                        goto shaderLoaded;
-                    }
-                }
-
-                shader->name = data["name"];
-                shader->description = data["description"];
-                shader->category = category;
-                if (!shader->shader.load(shaderFile)) {
-                    flog::error("Failed to load shader: shader program could not be loaded");
-                } else {
-                    m_shaders->push_back(shader);
-                }
-
-                shaderLoaded:
-
-                fclose(shaderFile);
-            }
-        }
-    }
-
     void Manager::addAnalyzer() {
         std::shared_ptr<Analyzer> analyzer = std::make_shared<Analyzer>();
         analyzer->init();
         analyzer->initColorMaps(m_colorMaps);
-        analyzer->initShaders(m_shaders, m_shaderMutex);
         analyzer->initDisplayBuffers(240000);
         analyzer->start();
         m_analyzers.push_back(analyzer);
@@ -1161,13 +1027,5 @@ namespace audio_analyzer {
             }
         }
         ImGui::EndChild();
-    }
-
-    void Manager::drawSettingsMenu_visual(void* ctx) {
-        Manager* _this = (Manager*)ctx;
-
-        if (ImGui::Button("Reload Shaders")) {
-            _this->loadShaders(false);
-        }
     }
 }

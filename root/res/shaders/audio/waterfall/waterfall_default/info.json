@@ -1,5 +1,6 @@
 {
   "name": "Default",
   "description": "Default waterfall shader.",
-  "shader_file": "waterfall_default.glsl"
+  "shader_file": "waterfall_default.glsl",
+  "workgroup_dimensions": 2
 }

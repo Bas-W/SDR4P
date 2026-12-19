@@ -1,5 +1,6 @@
 {
   "name": "Default",
   "description": "Default waveform shader.",
-  "shader_file": "waveform_default.glsl"
+  "shader_file": "waveform_default.glsl",
+  "workgroup_dimensions": 1
 }

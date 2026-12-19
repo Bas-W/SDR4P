@@ -2,7 +2,6 @@
 #include "Tracy.hpp"
 
 namespace audio_analyzer_gfx {
-
     GLuint initTexture2D() {
         ZoneScoped;
 
@@ -65,7 +64,7 @@ namespace audio_analyzer_gfx {
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
-    void freeTexture2D(GLuint* texture) {
+    void freeTexture2D(GLuint *texture) {
         ZoneScoped;
 
         if (!texture) return;
@@ -76,7 +75,7 @@ namespace audio_analyzer_gfx {
         }
     }
 
-    void freeGpuBuf(GLuint* buf) {
+    void freeGpuBuf(GLuint *buf) {
         ZoneScoped;
 
         if (!buf) return;
@@ -97,19 +96,31 @@ namespace audio_analyzer_gfx {
      * @param params Parameters for shader handling
      * @param shaderInp Input (settings) to pass to the shader
      */
-    void drawWaveForm(const float* data, GLuint dataBuffer, const size_t size, const ComputeShaderParams& params, const WaveformShaderInput& shaderInp) {
+    void drawWaveForm(const float *data, GLuint dataBuffer, const size_t size, const ComputeShaderParams &params, const WaveformShaderInput &shaderInp) {
         ZoneScoped;
 
         if (!data || !size || !dataBuffer || !params.texture || !params.shader) {
             return;
         }
 
-        glUseProgram(params.shader);
+        GLuint shader = params.shader->shader.getShaderProgram();
 
-        glUniform1i(glGetUniformLocation(params.shader, "sampleCount"), static_cast<GLint>(size));
-        glUniform1f(glGetUniformLocation(params.shader, "minVal"), shaderInp.minVal);
-        glUniform1f(glGetUniformLocation(params.shader, "maxVal"), shaderInp.maxVal);
-        glUniform1f(glGetUniformLocation(params.shader, "overlapRatio"), shaderInp.overlap);
+        GLint wgSize[3] = {
+            params.shader->shader.getWorkgroupSizeX(),
+            params.shader->shader.getWorkgroupSizeY(),
+            params.shader->shader.getWorkgroupSizeZ()
+        };
+
+        if (!shader) { return; }
+
+        if (wgSize[0] <= 0 || wgSize[1] <= 0 || wgSize[2] <= 0) { return; }
+
+        glUseProgram(shader);
+
+        glUniform1i(glGetUniformLocation(shader, "sampleCount"), static_cast<GLint>(size));
+        glUniform1f(glGetUniformLocation(shader, "minVal"), shaderInp.minVal);
+        glUniform1f(glGetUniformLocation(shader, "maxVal"), shaderInp.maxVal);
+        glUniform1f(glGetUniformLocation(shader, "overlapRatio"), shaderInp.overlap);
 
         glBindTexture(GL_TEXTURE_2D, params.texture);
         glBindImageTexture(
@@ -120,15 +131,15 @@ namespace audio_analyzer_gfx {
             0,
             GL_WRITE_ONLY,
             GL_RGBA8
-            );
+        );
 
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, dataBuffer);
         glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, size * sizeof(float), data);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, dataBuffer);
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 
-        int groupsX = (params.textureSize_x + params.workGroupSize_x - 1) / params.workGroupSize_x;
-        int groupsY = 1;
+        int groupsX = params.shader->dimensions > 0 ? (params.textureSize_x + wgSize[0] - 1) / wgSize[0] : 1;
+        int groupsY = params.shader->dimensions > 1 ? (params.textureSize_y + wgSize[1] - 1) / wgSize[1] : 1;
         int groupsZ = 1;
 
         glDispatchCompute(groupsX, groupsY, groupsZ);
@@ -147,19 +158,30 @@ namespace audio_analyzer_gfx {
      * @param params Parameters for shader handling
      * @param shaderInp Input (settings) to pass to the shader
      */
-
-    void drawFft(const float* data, const float* holdData, GLuint dataBuffer, GLuint holdDataBuffer, size_t size, const ComputeShaderParams& params, const FftShaderInput& shaderInp) {
+    void drawFft(const float *data, const float *holdData, GLuint dataBuffer, GLuint holdDataBuffer, size_t size, const ComputeShaderParams &params, const FftShaderInput &shaderInp) {
         ZoneScoped;
 
         if (!data || !holdData || !dataBuffer || !holdDataBuffer || !size || !params.texture || !params.shader) {
             return;
         }
 
-        glUseProgram(params.shader);
+        GLuint shader = params.shader->shader.getShaderProgram();
 
-        glUniform1i(glGetUniformLocation(params.shader, "sampleCount"), static_cast<GLint>(size));
-        glUniform1f(glGetUniformLocation(params.shader, "minVal"), shaderInp.minVal);
-        glUniform1f(glGetUniformLocation(params.shader, "maxVal"), shaderInp.maxVal);
+        GLint wgSize[3] = {
+            params.shader->shader.getWorkgroupSizeX(),
+            params.shader->shader.getWorkgroupSizeY(),
+            params.shader->shader.getWorkgroupSizeZ()
+        };
+
+        if (!shader) { return; }
+
+        if (wgSize[0] <= 0 || wgSize[1] <= 0 || wgSize[2] <= 0) { return; }
+
+        glUseProgram(shader);
+
+        glUniform1i(glGetUniformLocation(shader, "sampleCount"), static_cast<GLint>(size));
+        glUniform1f(glGetUniformLocation(shader, "minVal"), shaderInp.minVal);
+        glUniform1f(glGetUniformLocation(shader, "maxVal"), shaderInp.maxVal);
 
         glBindTexture(GL_TEXTURE_2D, params.texture);
         glBindImageTexture(
@@ -170,7 +192,7 @@ namespace audio_analyzer_gfx {
             0,
             GL_WRITE_ONLY,
             GL_RGBA8
-            );
+        );
 
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, dataBuffer);
         glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, size * sizeof(float), data);
@@ -182,8 +204,8 @@ namespace audio_analyzer_gfx {
 
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 
-        int groupsX = (params.textureSize_x + params.workGroupSize_x - 1) / params.workGroupSize_x;
-        int groupsY = 1;
+        int groupsX = params.shader->dimensions > 0 ? (params.textureSize_x + wgSize[0] - 1) / wgSize[0] : 1;
+        int groupsY = params.shader->dimensions > 1 ? (params.textureSize_y + wgSize[1] - 1) / wgSize[1] : 1;
         int groupsZ = 1;
 
         glDispatchCompute(groupsX, groupsY, groupsZ);
@@ -204,21 +226,32 @@ namespace audio_analyzer_gfx {
      * @param params Parameters for shader handling
      * @param shaderInp Input (settings) to pass to the shader
      */
-
-    void drawWf(const float* data, const uint32_t* colorMapData, GLuint dataBuffer, GLuint colorMapBuffer, size_t size, size_t rowSize, size_t colorMapSize, const ComputeShaderParams& params, const WfShaderInput& shaderInp) {
+    void drawWf(const float *data, const uint32_t *colorMapData, GLuint dataBuffer, GLuint colorMapBuffer, size_t size, size_t rowSize, size_t colorMapSize, const ComputeShaderParams &params, const WfShaderInput &shaderInp) {
         ZoneScoped;
 
         if (!data || !dataBuffer || !size || !params.texture || !params.shader) {
             return;
         }
 
-        glUseProgram(params.shader);
+        GLuint shader = params.shader->shader.getShaderProgram();
 
-        glUniform1i(glGetUniformLocation(params.shader, "rows"), static_cast<GLint>(size / rowSize));
-        glUniform1i(glGetUniformLocation(params.shader, "rowSize"), static_cast<GLint>(rowSize));
-        glUniform1i(glGetUniformLocation(params.shader, "colorMapSize"), static_cast<GLint>(colorMapSize));
-        glUniform1f(glGetUniformLocation(params.shader, "minVal"), shaderInp.minVal);
-        glUniform1f(glGetUniformLocation(params.shader, "maxVal"), shaderInp.maxVal);
+        GLint wgSize[3] = {
+            params.shader->shader.getWorkgroupSizeX(),
+            params.shader->shader.getWorkgroupSizeY(),
+            params.shader->shader.getWorkgroupSizeZ()
+        };
+
+        if (!shader) { return; }
+
+        if (wgSize[0] <= 0 || wgSize[1] <= 0 || wgSize[2] <= 0) { return; }
+
+        glUseProgram(shader);
+
+        glUniform1i(glGetUniformLocation(shader, "rows"), static_cast<GLint>(size / rowSize));
+        glUniform1i(glGetUniformLocation(shader, "rowSize"), static_cast<GLint>(rowSize));
+        glUniform1i(glGetUniformLocation(shader, "colorMapSize"), static_cast<GLint>(colorMapSize));
+        glUniform1f(glGetUniformLocation(shader, "minVal"), shaderInp.minVal);
+        glUniform1f(glGetUniformLocation(shader, "maxVal"), shaderInp.maxVal);
 
         glBindTexture(GL_TEXTURE_2D, params.texture);
         glBindImageTexture(
@@ -229,7 +262,7 @@ namespace audio_analyzer_gfx {
             0,
             GL_WRITE_ONLY,
             GL_RGBA8
-            );
+        );
 
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, dataBuffer);
         glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, size * sizeof(float), data);
@@ -241,8 +274,8 @@ namespace audio_analyzer_gfx {
 
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 
-        int groupsX = (params.textureSize_x + params.workGroupSize_x - 1) / params.workGroupSize_x;
-        int groupsY = (params.textureSize_y + params.workGroupSize_y - 1) / params.workGroupSize_y;
+        int groupsX = params.shader->dimensions > 0 ? (params.textureSize_x + wgSize[0] - 1) / wgSize[0] : 1;
+        int groupsY = params.shader->dimensions > 1 ? (params.textureSize_y + wgSize[1] - 1) / wgSize[1] : 1;
         int groupsZ = 1;
 
         glDispatchCompute(groupsX, groupsY, groupsZ);

@@ -1,14 +1,13 @@
 #pragma once
 #include "utils/opengl_helpers.h"
+#include "utils/shader_manager.h"
 
 namespace audio_analyzer_gfx {
     struct ComputeShaderParams {
         GLuint texture;
-        GLuint shader;
-        GLuint workGroupSize_x;
-        GLuint workGroupSize_y;
         GLuint textureSize_x;
         GLuint textureSize_y;
+        std::shared_ptr<shader_manager::Shader> shader;
     };
 
     struct WaveformShaderInput {

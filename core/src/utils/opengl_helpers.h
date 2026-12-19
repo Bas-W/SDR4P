@@ -1,6 +1,7 @@
 #pragma once
 #include "utils/opengl_include_code.h"
 #include <cstdio>
+
 #include "flog.h"
 
 namespace opengl_helpers {
@@ -59,13 +60,29 @@ namespace opengl_helpers {
         GLuint program = glCreateProgram();
         glAttachShader(program, shader);
         glLinkProgram(program);
+
+        GLint rslt = GL_FALSE;
+        glGetProgramiv(program, GL_LINK_STATUS, &rslt);
+
+        if (rslt != GL_TRUE) {
+            GLint logLength = 0;
+            glGetProgramiv(program, GL_INFO_LOG_LENGTH, &logLength);
+
+            char* log = (char*)malloc((logLength + 1) * sizeof(char));
+            glGetProgramInfoLog(program, logLength, nullptr, (GLchar*)log);
+
+            flog::error("Failed to link shader:\n{}", log);
+
+            free(log);
+            glDeleteProgram(program);
+            return 0;
+        }
+
         return program;
     }
 
     class computeShader {
     public:
-        GLuint m_shaderProgram;
-
         computeShader() {
             m_shaderProgram = 0;
         }
@@ -74,10 +91,10 @@ namespace opengl_helpers {
             unload();
         }
 
+        computeShader(const computeShader&) = delete;
+        computeShader& operator=(const computeShader&) = delete;
+
         bool load(std::FILE* file) {
-            if (m_shaderProgram) {
-                unload();
-            }
             GLuint shader = loadComputeShader(file);
             if (shader) {
                 GLuint program = linkComputeShader(shader);
@@ -85,15 +102,42 @@ namespace opengl_helpers {
                 if (!program) {
                     return false;
                 }
+                if (m_shaderProgram) {
+                    glDeleteProgram(m_shaderProgram);
+                    m_shaderProgram = 0;
+                }
                 m_shaderProgram = program;
+                glGetProgramiv(program, GL_COMPUTE_WORK_GROUP_SIZE, m_wgSize);
                 return true;
             }
             return false;
         }
-        void unload() const {
+
+        void unload() {
             if (m_shaderProgram) {
                 glDeleteProgram(m_shaderProgram);
+                m_shaderProgram = 0;
             }
         }
+
+        GLuint getShaderProgram() {
+            return m_shaderProgram;
+        }
+
+        GLint getWorkgroupSizeX() {
+            return m_wgSize[0];
+        }
+
+        GLint getWorkgroupSizeY() {
+            return m_wgSize[1];
+        }
+
+        GLint getWorkgroupSizeZ() {
+            return m_wgSize[2];
+        }
+
+    private:
+        GLuint m_shaderProgram;
+        GLint m_wgSize[3] = {};
     };
 }

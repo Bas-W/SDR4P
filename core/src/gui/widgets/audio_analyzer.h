@@ -20,6 +20,8 @@
 #include <mutex>
 #include <fftw3.h>
 
+#include "utils/shader_manager.h"
+
 namespace audio_analyzer {
     constexpr char shader_fileName[] = "shader.glsl";
     constexpr char shader_info_fileName[] = "info.json";
@@ -34,22 +36,16 @@ namespace audio_analyzer {
     constexpr uint32_t waveformDisp_display_size_max = 4096;
     constexpr uint32_t waveformDisp_display_width_default = 1024;
     constexpr uint32_t waveformDisp_display_height_default = 512;
-    constexpr uint32_t waveformDisp_shader_workgroup_width_default = 64;
-    constexpr uint32_t waveformDisp_shader_workgroup_height_default = 1;
 
     constexpr uint32_t fftDisp_display_size_min = 32;
     constexpr uint32_t fftDisp_display_size_max = 4096;
     constexpr uint32_t fftDisp_display_width_default = 1024;
     constexpr uint32_t fftDisp_display_height_default = 256;
-    constexpr uint32_t fftDisp_shader_workgroup_width_default = 64;
-    constexpr uint32_t fftDisp_shader_workgroup_height_default = 1;
 
     constexpr uint32_t wfDisp_display_size_min = 32;
     constexpr uint32_t wfDisp_display_size_max = 4096;
     constexpr uint32_t wfDisp_display_width_default = 1024;
     constexpr uint32_t wfDisp_display_height_default = 256;
-    constexpr uint32_t wfDisp_shader_workgroup_width_default = 1;
-    constexpr uint32_t wfDisp_shader_workgroup_height_default = 64;
 
     constexpr float fftDisp_val_min_default = -120.0f;
     constexpr float fftDisp_val_max_default = 0.0f;
@@ -72,13 +68,6 @@ namespace audio_analyzer {
     };
 
     inline const char* RenderMode_str {"Shader\0ImPlot\0"};
-
-    struct Shader {
-        std::string name;
-        std::string description;
-        std::string category;
-        opengl_helpers::computeShader shader;
-    };
 
     class Processor {
     public:
@@ -151,7 +140,7 @@ namespace audio_analyzer {
         void initDisplayBuffers(size_t waveformBufSize, size_t waterfallBinCount = fftWaterfallBinCount_default);
         void freeDisplayBuffers();
 
-        void initShaders(const std::shared_ptr<std::vector<std::shared_ptr<Shader>>>& shaders, const std::shared_ptr<std::shared_mutex>& shaderMutex);
+        void initShaders();
         void setWaveformDispTexParams(uint32_t width, uint32_t height);
         void setFftDispTexParams(uint32_t width, uint32_t height);
         void setWfDispTexParams(uint32_t width, uint32_t height);
@@ -169,9 +158,6 @@ namespace audio_analyzer {
     private:
         std::mutex m_mutex;
         std::shared_mutex m_displayBufMutex;
-
-        std::shared_ptr<std::shared_mutex> m_shaderMutex;
-        std::shared_ptr<std::vector<std::shared_ptr<Shader>>> m_shaders;
 
         std::shared_ptr<std::map<std::string, colormaps::Map>> m_colorMaps;
         std::vector<std::string> m_colorMapNames;
@@ -200,13 +186,6 @@ namespace audio_analyzer {
         uint32_t m_fftDispHeight = fftDisp_display_height_default;
         uint32_t m_wfDispWidth = wfDisp_display_width_default;
         uint32_t m_wfDispHeight = wfDisp_display_height_default;
-
-        uint32_t m_waveformWorkGroupWidth = waveformDisp_shader_workgroup_width_default;
-        uint32_t m_waveformWorkGroupHeight = waveformDisp_shader_workgroup_height_default;
-        uint32_t m_fftWorkGroupWidth = fftDisp_shader_workgroup_width_default;
-        uint32_t m_fftWorkGroupHeight = fftDisp_shader_workgroup_height_default;
-        uint32_t m_wfWorkGroupWidth = wfDisp_shader_workgroup_width_default;
-        uint32_t m_wfWorkGroupHeight = wfDisp_shader_workgroup_height_default;
 
         int m_fftSize = fftFreqBinSize_default;
         size_t m_waterfallBinCount = fftWaterfallBinCount_default;
@@ -247,18 +226,18 @@ namespace audio_analyzer {
         float* m_fftWorkBuf = nullptr;
         float* m_waterfallDisplayBuf = nullptr;
 
-        std::shared_ptr<Shader> m_waveformShader = nullptr;
+        std::shared_ptr<shader_manager::Shader> m_waveformShader = nullptr;
         GLuint m_waveformGpuBufId = 0;
         GLuint m_waveformTexIdL = 0;
         GLuint m_waveformTexIdR = 0;
 
-        std::shared_ptr<Shader> m_fftShader = nullptr;
+        std::shared_ptr<shader_manager::Shader> m_fftShader = nullptr;
         GLuint m_fftGpuBufId = 0;
         GLuint m_fftHoldGpuBufId = 0;
         GLuint m_fftTexIdL = 0;
         GLuint m_fftTexIdR = 0;
 
-        std::shared_ptr<Shader> m_wfShader = nullptr;
+        std::shared_ptr<shader_manager::Shader> m_wfShader = nullptr;
         GLuint m_wfGpuBufId = 0;
         GLuint m_wfColorMapGpuBufId = 0;
         GLuint m_wfTexIdL = 0;
@@ -292,22 +271,15 @@ namespace audio_analyzer {
 
         void doPostInit();
 
-        void loadShaders(bool clear = false);
-
         void addAnalyzer();
 
         void handleAnalyzerRemoval();
 
         void draw();
-        static void drawSettingsMenu_visual(void* ctx);
 
     private:
-        std::shared_ptr<std::shared_mutex> m_shaderMutex;
-
         std::vector<std::shared_ptr<Analyzer>> m_analyzers;
         std::shared_ptr<OptionList<std::string, std::string>> m_audioStreams;
-        std::shared_ptr<std::vector<std::shared_ptr<Shader>>> m_shaders;
-        std::shared_ptr<std::vector<std::string>> m_shaderCategories;
         std::shared_ptr<std::map<std::string, colormaps::Map>> m_colorMaps;
 
         std::vector<std::shared_ptr<Analyzer>> m_analyzersToRemove;

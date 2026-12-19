@@ -28,6 +28,7 @@
 #include <gui/widgets/snr_meter.h>
 #include <gui/tuner.h>
 #include "Tracy.hpp"
+#include <utils/shader_manager.h>
 
 const int edgeDragMargin = 6.0f * style::uiScale;
 const int edgeHoverNearMargin = 10.0f * style::uiScale;
@@ -108,7 +109,6 @@ void MainWindow::init() {
     gui::settingsMenu.registerEntry("Band Plan", settings_menu::settingsMenuType_visual, false, bandplanmenu::draw, nullptr);
     gui::settingsMenu.registerEntry("SNR Display", settings_menu::settingsMenuType_visual, false, displaymenu::drawSnrMenu, this);
     gui::settingsMenu.registerEntry("FFT Display", settings_menu::settingsMenuType_visual, false, displaymenu::drawFftMenu, this);
-    gui::settingsMenu.registerEntry("Audio Analyzer", settings_menu::settingsMenuType_visual, false, audio_analyzer::Manager::drawSettingsMenu_visual, &gui::audioAnalyzer);
 
     gui::freqSelect.init();
 
@@ -319,13 +319,13 @@ void MainWindow::resetLayout() {
     core::configManager.release(true);
 }
 
-void MainWindow::drawDebugMenu(void* ctx) {
+void MainWindow::drawDebugMenu(void *ctx) {
     ZoneScoped;
-    MainWindow* _this = (MainWindow*)ctx;
+    MainWindow *_this = (MainWindow *) ctx;
 
-        ImGui::Text("Frame time: %.3f ms/frame", ImGui::GetIO().DeltaTime * 1000.0f);
-        ImGui::Text("Framerate: %.1f FPS", ImGui::GetIO().Framerate);
-        ImGui::Text("Center Frequency: %.0f Hz", gui::waterfall.getCenterFrequency());
+    ImGui::Text("Frame time: %.3f ms/frame", ImGui::GetIO().DeltaTime * 1000.0f);
+    ImGui::Text("Framerate: %.1f FPS", ImGui::GetIO().Framerate);
+    ImGui::Text("Center Frequency: %.0f Hz", gui::waterfall.getCenterFrequency());
     ImGui::Text("Source name: %s", _this->sourceName.c_str());
     ImGui::Text("ImGui version: %s", ImGui::GetVersion());
     ImGui::Text("OpenGL info: GL_VENDOR = \"%s\"\nGL_RENDERER = \"%s\"\nGL_VERSION = \"%s\"",
@@ -335,21 +335,25 @@ void MainWindow::drawDebugMenu(void* ctx) {
 
     ImGui::Checkbox("Show demo window", &_this->showDemoWindow);
 
-        // ImGui::Checkbox("Bypass buffering", &sigpath::iqFrontEnd.inputBuffer.bypass);
+    // ImGui::Checkbox("Bypass buffering", &sigpath::iqFrontEnd.inputBuffer.bypass);
 
-        // ImGui::Text("Buffering: %d", (sigpath::iqFrontEnd.inputBuffer.writeCur - sigpath::iqFrontEnd.inputBuffer.readCur + 32) % 32);
+    // ImGui::Text("Buffering: %d", (sigpath::iqFrontEnd.inputBuffer.writeCur - sigpath::iqFrontEnd.inputBuffer.readCur + 32) % 32);
 
-        if (ImGui::Button("Test Bug")) {
-            flog::error("Will this make the software crash?");
-        }
+    if (ImGui::Button("Reload Shaders")) {
+        core::getShaderManager().reloadShaders();
+    }
 
-        if (ImGui::Button("Testing something")) {
-            gui::menu.order[0].open = true;
-            _this->firstMenuRender = true;
-        }
+    if (ImGui::Button("Test Bug")) {
+        flog::error("Will this make the software crash?");
+    }
 
-        ImGui::Checkbox("WF Single Click", &gui::waterfall.VFOMoveSingleClick);
-        ImGui::Checkbox("Lock Menu Order", &gui::menu.locked);
+    if (ImGui::Button("Testing something")) {
+        gui::menu.order[0].open = true;
+        _this->firstMenuRender = true;
+    }
+
+    ImGui::Checkbox("WF Single Click", &gui::waterfall.VFOMoveSingleClick);
+    ImGui::Checkbox("Lock Menu Order", &gui::menu.locked);
 }
 
 void MainWindow::drawDisplaysettingsMenu(void* ctx) {
