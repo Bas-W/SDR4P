@@ -404,6 +404,45 @@ namespace audio_analyzer {
         m_wfShader = gui::shaderManager.getShader("Default", "audio/waterfall");
     }
 
+    void Analyzer::reInitShaders() {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        std::unique_lock<std::shared_mutex> lockDispBuf(m_displayBufMutex);
+        std::unique_lock<std::shared_mutex> fftBufLockL(m_fftBufMtxL);
+        std::unique_lock<std::shared_mutex> fftBufLockR(m_fftBufMtxR);
+
+        m_waveformGpuBufId = audio_analyzer_gfx::initGpuBuf();
+        m_waveformTexIdL = audio_analyzer_gfx::initTexture2D();
+        m_waveformTexIdR = audio_analyzer_gfx::initTexture2D();
+
+        m_fftGpuBufId = audio_analyzer_gfx::initGpuBuf();
+        m_fftHoldGpuBufId = audio_analyzer_gfx::initGpuBuf();
+        m_fftTexIdL = audio_analyzer_gfx::initTexture2D();
+        m_fftTexIdR = audio_analyzer_gfx::initTexture2D();
+
+        m_wfGpuBufId = audio_analyzer_gfx::initGpuBuf();
+        m_wfColorMapGpuBufId = audio_analyzer_gfx::initGpuBuf();
+        m_wfTexIdL = audio_analyzer_gfx::initTexture2D();
+        m_wfTexIdR = audio_analyzer_gfx::initTexture2D();
+
+        initShaders();
+
+        if (m_waveformDisplayBufSize > 0) {
+            int usableBins = m_fftSize / 2;
+            audio_analyzer_gfx::setGpuBufParams(m_waveformGpuBufId, m_waveformDisplayBufSize * sizeof(float));
+            audio_analyzer_gfx::setGpuBufParams(m_fftGpuBufId, usableBins * sizeof(float));
+            audio_analyzer_gfx::setGpuBufParams(m_fftHoldGpuBufId, usableBins * sizeof(float));
+            audio_analyzer_gfx::setGpuBufParams(m_wfGpuBufId, m_waterfallBinCount * usableBins * sizeof(float));
+
+            setWaveformDispTexParams(m_waveformDispWidth, m_waveformDispHeight);
+            setFftDispTexParams(m_fftDispWidth, m_fftDispHeight);
+            setWfDispTexParams(m_wfDispWidth, m_wfDispHeight);
+
+            if (m_colorMaps && !m_colorMaps->empty() && m_wfColorMapId < static_cast<int>(m_colorMaps->size())) {
+                setColorMapValues(m_wfColorMapId);
+            }
+        }
+    }
+
     void Analyzer::setWaveformDispTexParams(uint32_t width, uint32_t height) {
         audio_analyzer_gfx::setTexture2DParams(m_waveformTexIdL, width, height);
         audio_analyzer_gfx::setTexture2DParams(m_waveformTexIdR, width, height);
@@ -980,6 +1019,12 @@ namespace audio_analyzer {
         analyzer->initDisplayBuffers(240000);
         analyzer->start();
         m_analyzers.push_back(analyzer);
+    }
+
+    void Manager::reInitShaders() {
+        for (auto &analyzer : m_analyzers) {
+            analyzer->reInitShaders();
+        }
     }
 
     void Manager::handleAnalyzerRemoval() {

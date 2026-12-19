@@ -141,6 +141,7 @@ namespace audio_analyzer {
         void freeDisplayBuffers();
 
         void initShaders();
+        void reInitShaders();
         void setWaveformDispTexParams(uint32_t width, uint32_t height);
         void setFftDispTexParams(uint32_t width, uint32_t height);
         void setWfDispTexParams(uint32_t width, uint32_t height);
@@ -274,6 +275,8 @@ namespace audio_analyzer {
         void addAnalyzer();
 
         void handleAnalyzerRemoval();
+
+        void reInitShaders();
 
         void draw();
 

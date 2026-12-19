@@ -16,7 +16,7 @@ namespace shader_manager {
         std::string name;
         std::string description;
         std::string category;
-        uint32_t dimensions;
+        uint32_t dimensions = 1;
         opengl_helpers::computeShader shader;
     };
 
@@ -27,6 +27,10 @@ namespace shader_manager {
         void init() const;
 
         void reloadShaders();
+
+        void unloadShaders();
+
+        void invalidateShaders();
 
         std::vector<std::string> getCategories() const;
 

@@ -423,6 +423,8 @@ int sdrpp_main(int argc, char* argv[]) {
         mod.end();
     }
 
+    gui::shaderManager.unloadShaders();
+
     // Terminate backend (TODO: CHECK RETURN VALUE)
     backend::end();
 

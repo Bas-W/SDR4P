@@ -31,10 +31,22 @@ namespace audio_analyzer_gfx {
         return buf;
     }
 
-    void setTexture2DParams(const GLuint texture, const uint32_t width, const uint32_t height) {
+    void setTexture2DParams(GLuint& texture, const uint32_t width, const uint32_t height) {
         ZoneScoped;
 
         if (!texture) return;
+
+#ifdef __ANDROID__
+        // OpenGL ES 3.1+ doesn't allow mutable textures.
+        // Thus, textures need to be re-created when their attributes are changed.
+        GLuint newTexture = initTexture2D();
+        glBindTexture(GL_TEXTURE_2D, newTexture);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+        glBindTexture(GL_TEXTURE_2D, 0);
+
+        glDeleteTextures(1, &texture);
+        texture = newTexture;
+#else
         glBindTexture(GL_TEXTURE_2D, texture);
         glTexImage2D(
             GL_TEXTURE_2D,
@@ -43,11 +55,12 @@ namespace audio_analyzer_gfx {
             static_cast<int>(width),
             static_cast<int>(height),
             0,
-            GL_RGB,
+            GL_RGBA,
             GL_UNSIGNED_BYTE,
             nullptr
         );
         glBindTexture(GL_TEXTURE_2D, 0);
+#endif
     }
 
     /** Set GPU buffer parameters

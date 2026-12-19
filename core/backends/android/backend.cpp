@@ -24,6 +24,8 @@ namespace backend {
     EGLDisplay _EglDisplay = EGL_NO_DISPLAY;
     EGLSurface _EglSurface = EGL_NO_SURFACE;
     EGLContext _EglContext = EGL_NO_CONTEXT;
+    EGLConfig _EglConfig = nullptr;
+    bool _WindowAcquired = false;
     bool _Initialized = false;
     char _LogTag[] = "SDR4P";
     bool initialized = false;
@@ -33,6 +35,7 @@ namespace backend {
     // Forward declaration
     int ShowSoftKeyboardInput();
     int PollUnicodeChars();
+    int resumeWindow();
 
     void doPartialInit() {
         std::string root = (std::string)core::args["root"];
@@ -41,6 +44,9 @@ namespace backend {
         icons::load(root + "/res");
         thememenu::applyTheme();
         ImGui::GetStyle().ScaleAllSizes(style::uiScale);
+        gui::shaderManager.reloadShaders();
+        gui::waterfall.init();
+        gui::audioAnalyzer.reInitShaders();
         gui::mainWindow.setFirstMenuRender();
     }
 
@@ -52,15 +58,29 @@ namespace backend {
         case APP_CMD_INIT_WINDOW:
             flog::warn("APP_CMD_INIT_WINDOW");
             if (pauseRendering && !exited) {
-                doPartialInit();
-                pauseRendering = false;
+                if (resumeWindow() == 0) {
+                    pauseRendering = false;
+                } else {
+                    flog::error("Failed to recreate EGL surface");
+                }
             }
             exited = false;
             break;
         case APP_CMD_TERM_WINDOW:
             flog::warn("APP_CMD_TERM_WINDOW");
             pauseRendering = true;
-            backend::end();
+
+            if (_EglDisplay != EGL_NO_DISPLAY) {
+                eglMakeCurrent(_EglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+                if (_EglSurface != EGL_NO_SURFACE) {
+                    eglDestroySurface(_EglDisplay, _EglSurface);
+                    _EglSurface = EGL_NO_SURFACE;
+                }
+            }
+            if (app->window && _WindowAcquired) {
+                ANativeWindow_release(app->window);
+                _WindowAcquired = false;
+            }
             break;
         case APP_CMD_GAINED_FOCUS:
             flog::warn("APP_CMD_GAINED_FOCUS");
@@ -92,6 +112,47 @@ namespace backend {
             }
         }
         ANativeWindow_acquire(app->window);
+        _WindowAcquired = true;
+        return 0;
+    }
+
+    int createWindowSurface() {
+        if (_EglDisplay == EGL_NO_DISPLAY || _EglConfig == nullptr || app->window == nullptr) {
+            return -1;
+        }
+
+        EGLint egl_format = 0;
+        if (eglGetConfigAttrib(_EglDisplay, _EglConfig, EGL_NATIVE_VISUAL_ID, &egl_format) != EGL_TRUE) {
+            __android_log_print(ANDROID_LOG_ERROR, _LogTag, "%s", "eglGetConfigAttrib() returned with an error");
+            return -1;
+        }
+        ANativeWindow_setBuffersGeometry(app->window, 0, 0, egl_format);
+
+        _EglSurface = eglCreateWindowSurface(_EglDisplay, _EglConfig, app->window, NULL);
+        if (_EglSurface == EGL_NO_SURFACE) {
+            __android_log_print(ANDROID_LOG_ERROR, _LogTag, "%s", "eglCreateWindowSurface() returned EGL_NO_SURFACE");
+            return -1;
+        }
+        if (eglMakeCurrent(_EglDisplay, _EglSurface, _EglSurface, _EglContext) != EGL_TRUE) {
+            __android_log_print(ANDROID_LOG_ERROR, _LogTag, "%s", "eglMakeCurrent() returned with an error");
+            return -1;
+        }
+        return 0;
+    }
+
+    // Reuse existing context
+    int resumeWindow() {
+        if (_EglDisplay == EGL_NO_DISPLAY || _EglContext == EGL_NO_CONTEXT || _EglConfig == nullptr) {
+            flog::error("Cannot resume window: EGL context is not initialized");
+            return -1;
+        }
+        if (aquireWindow() < 0) {
+            return -1;
+        }
+        if (createWindowSurface() != 0) {
+            return -1;
+        }
+        ImGui_ImplAndroid_Init(app->window);
         return 0;
     }
 
@@ -99,7 +160,9 @@ namespace backend {
         flog::warn("Backend init");
 
         // Get window
-        aquireWindow();
+        if (aquireWindow() < 0) {
+            return -1;
+        }
 
         // EGL Init
         {
@@ -118,31 +181,28 @@ namespace backend {
                 __android_log_print(ANDROID_LOG_ERROR, _LogTag, "%s", "eglChooseConfig() returned 0 matching config");
 
             // Get the first matching config
-            EGLConfig egl_config;
-            eglChooseConfig(_EglDisplay, egl_attributes, &egl_config, 1, &num_configs);
-            EGLint egl_format;
-            eglGetConfigAttrib(_EglDisplay, egl_config, EGL_NATIVE_VISUAL_ID, &egl_format);
-            ANativeWindow_setBuffersGeometry(app->window, 0, 0, egl_format);
+            eglChooseConfig(_EglDisplay, egl_attributes, &_EglConfig, 1, &num_configs);
 
             const EGLint egl_context_attributes[] = {
                 EGL_CONTEXT_MAJOR_VERSION, 3,
                 EGL_CONTEXT_MINOR_VERSION, 1,
                 EGL_NONE
             };
-            _EglContext = eglCreateContext(_EglDisplay, egl_config, EGL_NO_CONTEXT, egl_context_attributes);
+            _EglContext = eglCreateContext(_EglDisplay, _EglConfig, EGL_NO_CONTEXT, egl_context_attributes);
 
             if (_EglContext == EGL_NO_CONTEXT) {
                 __android_log_print(ANDROID_LOG_ERROR, _LogTag, "%s", "eglCreateContext() returned EGL_NO_CONTEXT, falling back to ES 3.0");
                 const EGLint egl_context_attributes[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
-                _EglContext = eglCreateContext(_EglDisplay, egl_config, EGL_NO_CONTEXT, egl_context_attributes);
+                _EglContext = eglCreateContext(_EglDisplay, _EglConfig, EGL_NO_CONTEXT, egl_context_attributes);
             }
 
             if (_EglContext == EGL_NO_CONTEXT) {
                 __android_log_print(ANDROID_LOG_ERROR, _LogTag, "%s", "eglCreateContext() returned EGL_NO_CONTEXT");
             }
 
-            _EglSurface = eglCreateWindowSurface(_EglDisplay, egl_config, app->window, NULL);
-            eglMakeCurrent(_EglDisplay, _EglSurface, _EglSurface, _EglContext);
+            if (createWindowSurface() != 0) {
+                return -1;
+            }
 
             if (!gladLoadGLES2Loader((GLADloadproc)eglGetProcAddress)) {
                 flog::error("Failed to load GLES");
@@ -244,8 +304,20 @@ namespace backend {
     }
 
     int end() {
+        // Handle context
+        bool glCurrent = (_EglContext != EGL_NO_CONTEXT && eglGetCurrentContext() == _EglContext);
+        if (!glCurrent && _EglDisplay != EGL_NO_DISPLAY && _EglContext != EGL_NO_CONTEXT) {
+            glCurrent = (eglMakeCurrent(_EglDisplay, _EglSurface, _EglSurface, _EglContext) == EGL_TRUE);
+        }
+
+        if (glCurrent) {
+            gui::shaderManager.unloadShaders();
+            ImGui_ImplOpenGL3_Shutdown();
+        } else {
+            gui::shaderManager.invalidateShaders();
+        }
+
         // Cleanup
-        ImGui_ImplOpenGL3_Shutdown();
         ImGui_ImplAndroid_Shutdown();
         ImPlot::DestroyContext();
         ImGui::DestroyContext();
@@ -261,8 +333,12 @@ namespace backend {
         _EglDisplay = EGL_NO_DISPLAY;
         _EglContext = EGL_NO_CONTEXT;
         _EglSurface = EGL_NO_SURFACE;
+        _EglConfig = nullptr;
 
-        if (app->window) { ANativeWindow_release(app->window); }
+        if (app->window && _WindowAcquired) {
+            ANativeWindow_release(app->window);
+            _WindowAcquired = false;
+        }
 
         return 0;
     }
@@ -489,6 +565,7 @@ extern "C" {
             backend::doPartialInit();
             backend::pauseRendering = false;
             backend::renderLoop();
+            backend::end();
             return;
         }
         backend::initialized = true;
@@ -501,5 +578,6 @@ extern "C" {
         strcpy(rootpath, appdir.c_str());
         char* dummy[] = { "", "-r", rootpath };
         sdrpp_main(3, dummy);
+        backend::end();
     }
 }

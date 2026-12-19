@@ -5,7 +5,7 @@
 #include "flog.h"
 
 namespace opengl_helpers {
-    inline GLuint loadComputeShader(std::FILE* file) {
+    inline GLuint loadComputeShader(std::FILE *file) {
         std::fseek(file, 0, SEEK_END);
         size_t size = std::ftell(file);
         std::rewind(file);
@@ -15,7 +15,7 @@ namespace opengl_helpers {
             return 0;
         }
 
-        char* data = (char*)malloc(size * sizeof(char));
+        char *data = (char *) malloc(size * sizeof(char));
         size_t read = std::fread(data, 1, size, file);
 
         if (read != size) {
@@ -26,7 +26,7 @@ namespace opengl_helpers {
 
         GLuint shader_id = 0;
         shader_id = glCreateShader(GL_COMPUTE_SHADER);
-        const GLchar* source = data;
+        const GLchar *source = data;
         GLint sourceSize = static_cast<GLint>(size);
         glShaderSource(shader_id, 1, &source, &sourceSize);
         glCompileShader(shader_id);
@@ -39,8 +39,8 @@ namespace opengl_helpers {
             GLint logLength = 0;
             glGetShaderiv(shader_id, GL_INFO_LOG_LENGTH, &logLength);
 
-            char* log = (char*)malloc((logLength + 1) * sizeof(char));
-            glGetShaderInfoLog(shader_id, logLength, nullptr, (GLchar*)log);
+            char *log = (char *) malloc((logLength + 1) * sizeof(char));
+            glGetShaderInfoLog(shader_id, logLength, nullptr, (GLchar *) log);
 
             flog::error("Failed to compile shader:\n{}", log);
 
@@ -68,8 +68,8 @@ namespace opengl_helpers {
             GLint logLength = 0;
             glGetProgramiv(program, GL_INFO_LOG_LENGTH, &logLength);
 
-            char* log = (char*)malloc((logLength + 1) * sizeof(char));
-            glGetProgramInfoLog(program, logLength, nullptr, (GLchar*)log);
+            char *log = (char *) malloc((logLength + 1) * sizeof(char));
+            glGetProgramInfoLog(program, logLength, nullptr, (GLchar *) log);
 
             flog::error("Failed to link shader:\n{}", log);
 
@@ -91,10 +91,11 @@ namespace opengl_helpers {
             unload();
         }
 
-        computeShader(const computeShader&) = delete;
-        computeShader& operator=(const computeShader&) = delete;
+        computeShader(const computeShader &) = delete;
 
-        bool load(std::FILE* file) {
+        computeShader &operator=(const computeShader &) = delete;
+
+        bool load(std::FILE *file) {
             GLuint shader = loadComputeShader(file);
             if (shader) {
                 GLuint program = linkComputeShader(shader);
@@ -118,6 +119,21 @@ namespace opengl_helpers {
                 glDeleteProgram(m_shaderProgram);
                 m_shaderProgram = 0;
             }
+            m_wgSize[0] = 0;
+            m_wgSize[1] = 0;
+            m_wgSize[2] = 0;
+        }
+
+        /** Invalidate shader
+         *
+         * Resets shader ID, but does not clean up OpenGL objects.
+         * This function should only be used if the OpenGL context is no longer valid / doesn't exist.
+         */
+        void invalidate() {
+            m_shaderProgram = 0;
+            m_wgSize[0] = 0;
+            m_wgSize[1] = 0;
+            m_wgSize[2] = 0;
         }
 
         GLuint getShaderProgram() {

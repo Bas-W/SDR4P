@@ -70,6 +70,11 @@ namespace shader_manager {
                         goto shaderLoadEnd;
                     }
 
+                    if (data["workgroup_dimensions"].get<uint32_t>() < 1 || data["workgroup_dimensions"].get<uint32_t>() > 2) {
+                        flog::error("Failed to load shader: info file value for key \"workgroup_dimensions\" must be 1 or 2");
+                        goto shaderLoadEnd;
+                    }
+
 
                     std::FILE *shaderFile = fopen(shaderFilePath.c_str(), "r");
                     if (!shaderFile) {
@@ -136,6 +141,27 @@ namespace shader_manager {
      */
     void ShaderManager::reloadShaders() {
         loadShaders();
+    }
+
+    /** Unload shader
+     *
+     * Unloads all OpenGL objects
+     */
+    void ShaderManager::unloadShaders() {
+        for (auto &shader: *m_shaders) {
+            shader->shader.unload();
+        }
+    }
+
+    /** Invalidate shaders
+     *
+     * Resets all shader ID's, but does not clean up OpenGL objects.
+     * This function should only be used if the OpenGL context is no longer valid / doesn't exist
+     */
+    void ShaderManager::invalidateShaders() {
+        for (auto &shader: *m_shaders) {
+            shader->shader.invalidate();
+        }
     }
 
     std::vector<std::string> ShaderManager::getCategories() const {
