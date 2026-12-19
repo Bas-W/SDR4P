@@ -340,7 +340,7 @@ void MainWindow::drawDebugMenu(void *ctx) {
     // ImGui::Text("Buffering: %d", (sigpath::iqFrontEnd.inputBuffer.writeCur - sigpath::iqFrontEnd.inputBuffer.readCur + 32) % 32);
 
     if (ImGui::Button("Reload Shaders")) {
-        core::getShaderManager().reloadShaders();
+        gui::shaderManager.reloadShaders();
     }
 
     if (ImGui::Button("Test Bug")) {

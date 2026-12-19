@@ -1,4 +1,5 @@
 #pragma once
+#include <utils/shader_manager.h>
 #include <gui/widgets/audio_analyzer.h>
 #include <gui/widgets/waterfall.h>
 #include <gui/widgets/frequency_select.h>
@@ -10,6 +11,7 @@
 #include <gui/theme_manager.h>
 
 namespace gui {
+    SDRPP_EXPORT shader_manager::ShaderManager shaderManager;
     SDRPP_EXPORT ImGui::WaterFall waterfall;
     SDRPP_EXPORT FrequencySelect freqSelect;
     SDRPP_EXPORT Menu menu;

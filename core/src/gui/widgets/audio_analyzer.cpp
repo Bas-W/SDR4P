@@ -11,6 +11,8 @@
 #include <json.hpp>
 #include <utility>
 
+#include "gui/gui.h"
+
 namespace audio_analyzer {
     Processor::~Processor() {
         if (!m_init) { return; }
@@ -397,9 +399,9 @@ namespace audio_analyzer {
     }
 
     void Analyzer::initShaders() {
-        m_waveformShader = core::getShaderManager().getShader("Default", "audio/waveform");
-        m_fftShader = core::getShaderManager().getShader("Default", "audio/fft_line");
-        m_wfShader = core::getShaderManager().getShader("Default", "audio/waterfall");
+        m_waveformShader = gui::shaderManager.getShader("Default", "audio/waveform");
+        m_fftShader = gui::shaderManager.getShader("Default", "audio/fft_line");
+        m_wfShader = gui::shaderManager.getShader("Default", "audio/waterfall");
     }
 
     void Analyzer::setWaveformDispTexParams(uint32_t width, uint32_t height) {

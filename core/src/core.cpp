@@ -22,7 +22,6 @@
 #include <stb_image_resize.h>
 #include <gui/gui.h>
 #include <signal_path/signal_path.h>
-#include <utils/shader_manager.h>
 
 #ifdef _WIN32
 #include <Windows.h>
@@ -41,11 +40,6 @@ namespace core {
     ModuleManager moduleManager;
     ModuleComManager modComManager;
     CommandArgsParser args;
-    shader_manager::ShaderManager shaderManager;
-
-    shader_manager::ShaderManager & getShaderManager() {
-        return shaderManager;
-    }
 
     void setInputSampleRate(double samplerate) {
         // Forward this to the server
@@ -412,7 +406,7 @@ int sdrpp_main(int argc, char* argv[]) {
 
     LoadingScreen::show("Loading shaders");
     flog::info("Loading shaders");
-    core::shaderManager.init();
+    gui::shaderManager.init();
 
     gui::mainWindow.init();
 
