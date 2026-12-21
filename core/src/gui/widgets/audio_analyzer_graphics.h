@@ -19,11 +19,17 @@ namespace audio_analyzer_gfx {
     struct FftShaderInput {
         float minVal;
         float maxVal;
+        float minFreq;
+        float maxFreq;
+        bool logScale;
     };
 
     struct WfShaderInput {
         float minVal;
         float maxVal;
+        float minFreq;
+        float maxFreq;
+        bool logScale;
     };
 
     GLuint initTexture2D();

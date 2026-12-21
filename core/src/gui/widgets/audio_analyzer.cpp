@@ -62,7 +62,7 @@ namespace audio_analyzer {
         int skip;
         genReshapeParams(m_effectiveSR, m_fftSize, m_fftRate, skip, m_nzFFTSize);
 
-        m_reshape.init(m_preproc.out, m_fftSize, skip);
+        m_reshape.init(m_preproc.out, m_nzFFTSize, skip);
         m_fftSink.init(&m_reshape.out, handler, this);
 
         m_fftWindowBuf = dsp::buffer::alloc<float>(m_nzFFTSize);
@@ -551,7 +551,7 @@ namespace audio_analyzer {
         size_t displayBufSize = m_waveformDisplayBufSize;
         size_t waterfallFreqBinCount = m_waterfallBinCount;
         int fftSize = m_fftSize;
-        uint64_t sampleRate = m_sampleRate;
+        uint32_t sampleRate = m_sampleRate;
 
         ImGui::SetNextItemWidth(150 * style::uiScale);
         if (ImGui::Combo(("Source##analyzer_stream_" + m_audioStreamName).c_str(), &m_audioStreamId, m_audioStreams.txt)) {
@@ -604,19 +604,25 @@ namespace audio_analyzer {
                 smoothFftDispBufs();
 
                 audio_analyzer_gfx::WaveformShaderInput waveformShaderInput{
-                    -1.0f,
-                    1.0f,
+                    -1.1f,
+                    1.1f,
                     0.5f
                 };
 
                 audio_analyzer_gfx::FftShaderInput fftShaderInput{
                     -120.0f,
-                    0.0f
+                    0.0f,
+                    static_cast<float>(sampleRate) / static_cast<float>(fftSize),
+                    static_cast<float>(sampleRate) / 2.0f,
+                    displayMode == DisplayMode_log10
                 };
 
                 audio_analyzer_gfx::WfShaderInput waterfallShaderInput{
                     -120.0f,
-                    0.0f
+                    0.0f,
+                    static_cast<float>(sampleRate) / static_cast<float>(fftSize),
+                    static_cast<float>(sampleRate) / 2.0f,
+                    displayMode == DisplayMode_log10
                 };
 
                 ImGuiWindow *window = ImGui::GetCurrentWindow();
@@ -1000,14 +1006,15 @@ namespace audio_analyzer {
     }
 
     void Manager::doPostInit() {
-        return;
+        flog::info("Running post-init for Audio Analyzer...");
+        addAnalyzer();
     }
 
     void Manager::addAnalyzer() {
         std::shared_ptr<Analyzer> analyzer = std::make_shared<Analyzer>();
         analyzer->init();
         analyzer->initColorMaps(m_colorMaps);
-        analyzer->initDisplayBuffers(240000);
+        analyzer->initDisplayBuffers(waveformBufferSize_default);
         analyzer->start();
         m_analyzers.push_back(analyzer);
     }

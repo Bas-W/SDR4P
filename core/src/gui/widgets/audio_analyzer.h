@@ -29,8 +29,10 @@ namespace audio_analyzer {
     constexpr float analyzer_display_size_min = 100.0f;
 
     constexpr uint32_t fftFreqBinSize_default = 2048;
-    constexpr uint32_t fftFreqRate_default = 25;
-    constexpr uint32_t fftWaterfallBinCount_default = 256;
+    constexpr uint32_t fftFreqRate_default = 20;
+    constexpr uint32_t fftWaterfallBinCount_default = 200;
+
+    constexpr uint32_t waveformBufferSize_default = 480000;
 
     constexpr uint32_t waveformDisp_display_size_min = 32;
     constexpr uint32_t waveformDisp_display_size_max = 4096;
@@ -164,7 +166,7 @@ namespace audio_analyzer {
         size_t m_waveformDisplayBufSize = 0;
         int m_audioStreamId = 0;
         std::string m_audioStreamName;
-        uint64_t m_sampleRate = 0;
+        uint32_t m_sampleRate = 0;
 
         std::atomic<float> m_fftMinVal = fftDisp_val_min_default;
         std::atomic<float> m_fftMaxVal = fftDisp_val_max_default;

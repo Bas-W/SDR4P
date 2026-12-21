@@ -195,6 +195,9 @@ namespace audio_analyzer_gfx {
         glUniform1i(glGetUniformLocation(shader, "sampleCount"), static_cast<GLint>(size));
         glUniform1f(glGetUniformLocation(shader, "minVal"), shaderInp.minVal);
         glUniform1f(glGetUniformLocation(shader, "maxVal"), shaderInp.maxVal);
+        glUniform1f(glGetUniformLocation(shader, "minFreq"), shaderInp.minFreq);
+        glUniform1f(glGetUniformLocation(shader, "maxFreq"), shaderInp.maxFreq);
+        glUniform1i(glGetUniformLocation(shader, "logScale"), shaderInp.logScale);
 
         glBindTexture(GL_TEXTURE_2D, params.texture);
         glBindImageTexture(
@@ -265,6 +268,9 @@ namespace audio_analyzer_gfx {
         glUniform1i(glGetUniformLocation(shader, "colorMapSize"), static_cast<GLint>(colorMapSize));
         glUniform1f(glGetUniformLocation(shader, "minVal"), shaderInp.minVal);
         glUniform1f(glGetUniformLocation(shader, "maxVal"), shaderInp.maxVal);
+        glUniform1f(glGetUniformLocation(shader, "minFreq"), shaderInp.minFreq);
+        glUniform1f(glGetUniformLocation(shader, "maxFreq"), shaderInp.maxFreq);
+        glUniform1i(glGetUniformLocation(shader, "logScale"), shaderInp.logScale);
 
         glBindTexture(GL_TEXTURE_2D, params.texture);
         glBindImageTexture(
