@@ -15,7 +15,6 @@
 #include <gui/menus/theme.h>
 #include <backend.h>
 #include "Tracy.hpp"
-#include <implot.h>
 
 #define STB_IMAGE_RESIZE_IMPLEMENTATION
 

@@ -2,7 +2,6 @@
 
 #include "core.h"
 #include "imgui.h"
-#include "implot.h"
 #include "gui/colormaps.h"
 #include "gui/icons.h"
 #include "signal_path/signal_path.h"
@@ -553,7 +552,6 @@ namespace audio_analyzer {
         size_t waterfallFreqBinCount = m_waterfallBinCount;
         int fftSize = m_fftSize;
         uint64_t sampleRate = m_sampleRate;
-        RenderMode renderMode = m_renderMode;
 
         ImGui::SetNextItemWidth(150 * style::uiScale);
         if (ImGui::Combo(("Source##analyzer_stream_" + m_audioStreamName).c_str(), &m_audioStreamId, m_audioStreams.txt)) {
@@ -574,25 +572,18 @@ namespace audio_analyzer {
 
         ImGui::SameLine();
 
+        ImGui::SameLine();
         ImGui::SetNextItemWidth(150 * style::uiScale);
-        if (ImGui::Combo("Render Mode##analyzer_renderMode", reinterpret_cast<int *>(&renderMode), RenderMode_str)) {
-            m_renderMode = renderMode;
+        if (ImGui::Combo("Freq. Axis Scaling##analyzer_dispMode", reinterpret_cast<int *>(&displayMode), DisplayMode_str)) {
+            m_displayMode = displayMode;
+            dispModeChanged = true;
         }
 
-        if (renderMode == RenderMode_ImPlot) {
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(150 * style::uiScale);
-            if (ImGui::Combo("Freq. Axis Scaling##analyzer_dispMode", reinterpret_cast<int *>(&displayMode), DisplayMode_str)) {
-                m_displayMode = displayMode;
-                dispModeChanged = true;
-            }
-        } else {
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(150 * style::uiScale);
-            if (ImGui::Combo("Waterfall Color Map##analyzer_wfColorMap", reinterpret_cast<int *>(&wfColorMapId), m_colorMapNames_str.c_str())) {
-                m_wfColorMapId = wfColorMapId;
-                wfColorMapIdChanged = true;
-            }
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(150 * style::uiScale);
+        if (ImGui::Combo("Waterfall Color Map##analyzer_wfColorMap", reinterpret_cast<int *>(&wfColorMapId), m_colorMapNames_str.c_str())) {
+            m_wfColorMapId = wfColorMapId;
+            wfColorMapIdChanged = true;
         }
 
         if (onClose) {

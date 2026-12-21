@@ -5,7 +5,6 @@
 #include "imgui.h"
 #include "imgui_impl_android.h"
 #include "imgui_impl_opengl3.h"
-#include "../../thirdparty/implot/implot.h"
 #include "utils/opengl_include_code.h"
 
 #include <android/log.h>
@@ -213,7 +212,6 @@ namespace backend {
         // Setup Dear ImGui context
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
-        ImPlot::CreateContext();
         ImGuiIO& io = ImGui::GetIO();
         (void)io;
 
@@ -319,7 +317,6 @@ namespace backend {
 
         // Cleanup
         ImGui_ImplAndroid_Shutdown();
-        ImPlot::DestroyContext();
         ImGui::DestroyContext();
 
         // Destroy all

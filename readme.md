@@ -134,7 +134,6 @@ See [the SDR++ repo](https://github.com/AlexandreRouma/SDRPlusPlus) for a full l
 
 ### Libraries used
 
-* [ImPlot](https://github.com/epezent/implot)
 * [Tracy Profiler](https://github.com/wolfpld/tracy)
 
 ### Libraries used upstream

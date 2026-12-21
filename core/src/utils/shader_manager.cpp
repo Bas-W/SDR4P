@@ -46,7 +46,7 @@ namespace shader_manager {
                     }
 
                     if (!data["name"].is_string()) {
-                        flog::error("Failed to load shader: info file \"name\" key is not a string");
+                        flog::error("Failed to load shader: info file value for key \"name\" is not a string");
                         goto shaderLoadEnd;
                     }
 
@@ -56,7 +56,7 @@ namespace shader_manager {
                     }
 
                     if (!data["description"].is_string()) {
-                        flog::error("Failed to load shader: info file \"description\" key is not a string");
+                        flog::error("Failed to load shader: info file value for key \"description\" is not a string");
                         goto shaderLoadEnd;
                     }
 
@@ -66,7 +66,7 @@ namespace shader_manager {
                     }
 
                     if (!data["workgroup_dimensions"].is_number_unsigned()) {
-                        flog::error("Failed to load shader: info file \"workgroup_dimensions\" key is not an unsigned integer");
+                        flog::error("Failed to load shader: info file value for key \"workgroup_dimensions\" is not an unsigned integer");
                         goto shaderLoadEnd;
                     }
 

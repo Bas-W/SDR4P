@@ -62,13 +62,6 @@ namespace audio_analyzer {
 
     inline const char* DisplayMode_str {"Linear\0Logarithmic\0"};
 
-    enum RenderMode {
-        RenderMode_Shader,
-        RenderMode_ImPlot,
-    };
-
-    inline const char* RenderMode_str {"Shader\0ImPlot\0"};
-
     class Processor {
     public:
 
@@ -167,7 +160,6 @@ namespace audio_analyzer {
 
         bool m_mono = true;
         DisplayMode m_displayMode = DisplayMode_lin;
-        RenderMode m_renderMode = RenderMode_Shader;
         int m_wfColorMapId = 0;
         size_t m_waveformDisplayBufSize = 0;
         int m_audioStreamId = 0;
