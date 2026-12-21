@@ -20,6 +20,7 @@ namespace icons {
     extern ImTextureID RIGHT_PANEL_OPEN;
     extern ImTextureID VIEW;
     extern ImTextureID SETTINGS;
+    extern ImTextureID ADD;
 
     GLuint loadTexture(std::string path);
     bool load(std::string resDir);

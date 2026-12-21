@@ -16,6 +16,7 @@ void Menu::registerEntry(std::string name, void (*drawHandler)(void* ctx), void*
         MenuOption_t opt;
         opt.name = name;
         opt.open = true;
+        opt.location = MenuOption_Location::left;
         order.push_back(opt);
     }
 }

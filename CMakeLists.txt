@@ -416,6 +416,7 @@ install(DIRECTORY ${CMAKE_SOURCE_DIR}/root/res/colormaps DESTINATION share/sdr4p
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/root/res/fonts DESTINATION share/sdr4p)
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/root/res/icons DESTINATION share/sdr4p)
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/root/res/themes DESTINATION share/sdr4p)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/root/res/shaders DESTINATION share/sdr4p)
 configure_file(${CMAKE_SOURCE_DIR}/sdr4p.desktop ${CMAKE_CURRENT_BINARY_DIR}/sdr4p.desktop @ONLY)
 
 if (${CMAKE_SYSTEM_NAME} MATCHES "Linux")

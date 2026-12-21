@@ -58,7 +58,7 @@ namespace rbuf {
         }
 
         /// Read from ringbuffer to regular buffer;
-        void read(T* dest, int32_t offset, uint32_t count) {
+        void read(T* dest, int32_t offset, uint32_t count) const {
             ZoneScoped;
             std::shared_lock lck(m_mutex);
 

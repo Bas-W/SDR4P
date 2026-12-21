@@ -17,6 +17,9 @@ uniform int rowSize;
 uniform int colorMapSize;
 uniform float minVal;
 uniform float maxVal;
+uniform float minFreq;
+uniform float maxFreq;
+uniform bool logScale;
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
@@ -36,10 +39,25 @@ void main() {
 
     float valueRange = maxVal - minVal;
 
-    float samplesPerPixel = float(rowSize) / float(size.x);
+    float t = (float(pixel.x) + 0.5) / float(size.x);
+
+    float centerXNorm;
+    float samplesPerPixel;
+
+    if (logScale) {
+        float logRange = log(maxFreq / minFreq);
+        float freq = minFreq * exp(t * logRange);
+
+        centerXNorm = freq / maxFreq;
+        samplesPerPixel = (float(rowSize) / float(size.x)) * centerXNorm * logRange;
+    } else {
+        centerXNorm = t;
+        samplesPerPixel = float(rowSize) / float(size.x);
+    }
+
     float rowsPerPixel = float(rows) / float(size.y);
 
-    float centerSample = (float(pixel.x) + 0.5f) * samplesPerPixel;
+    float centerSample = centerXNorm * float(rowSize);
 
     float sigmaX = max(0.7f, samplesPerPixel * 0.5f);
     int sFirst = clamp(int(floor(centerSample - 3.0f * sigmaX)), 0, rowSize - 1);

@@ -28,9 +28,8 @@
 #include <gui/widgets/snr_meter.h>
 #include <gui/tuner.h>
 #include "Tracy.hpp"
+#include <utils/shader_manager.h>
 
-const int buttonWidth_normal = 35.0f * style::uiScale;
-const int buttonPadding_normal = 2.0f;
 const int edgeDragMargin = 6.0f * style::uiScale;
 const int edgeHoverNearMargin = 10.0f * style::uiScale;
 
@@ -100,7 +99,7 @@ void MainWindow::init() {
     gui::menu.registerEntry("Module Manager", module_manager_menu::draw, NULL);
 
     // Register general settings
-    gui::settingsMenu.registerEntry("Debug", settings_menu::settingsMenuType_regular, false, drawGeneralsettingsMenu, this);
+    gui::settingsMenu.registerEntry("Debug", settings_menu::settingsMenuType_regular, false, drawDebugMenu, this);
 
     // Register display settings
     gui::settingsMenu.registerEntry("Layout", settings_menu::settingsMenuType_visual, true, drawDisplaysettingsMenu, this);
@@ -110,7 +109,6 @@ void MainWindow::init() {
     gui::settingsMenu.registerEntry("Band Plan", settings_menu::settingsMenuType_visual, false, bandplanmenu::draw, nullptr);
     gui::settingsMenu.registerEntry("SNR Display", settings_menu::settingsMenuType_visual, false, displaymenu::drawSnrMenu, this);
     gui::settingsMenu.registerEntry("FFT Display", settings_menu::settingsMenuType_visual, false, displaymenu::drawFftMenu, this);
-    gui::settingsMenu.registerEntry("Audio Analyzer", settings_menu::settingsMenuType_visual, false, audio_analyzer::Manager::drawSettingsMenu_visual, &gui::audioAnalyzer);
 
     gui::freqSelect.init();
 
@@ -321,32 +319,41 @@ void MainWindow::resetLayout() {
     core::configManager.release(true);
 }
 
-void MainWindow::drawGeneralsettingsMenu(void* ctx) {
+void MainWindow::drawDebugMenu(void *ctx) {
     ZoneScoped;
-    MainWindow* _this = (MainWindow*)ctx;
+    MainWindow *_this = (MainWindow *) ctx;
 
-        ImGui::Text("Frame time: %.3f ms/frame", ImGui::GetIO().DeltaTime * 1000.0f);
-        ImGui::Text("Framerate: %.1f FPS", ImGui::GetIO().Framerate);
-        ImGui::Text("Center Frequency: %.0f Hz", gui::waterfall.getCenterFrequency());
-        ImGui::Text("Source name: %s", _this->sourceName.c_str());
-        ImGui::Checkbox("Show demo window", &_this->showDemoWindow);
-        ImGui::Text("ImGui version: %s", ImGui::GetVersion());
+    ImGui::Text("Frame time: %.3f ms/frame", ImGui::GetIO().DeltaTime * 1000.0f);
+    ImGui::Text("Framerate: %.1f FPS", ImGui::GetIO().Framerate);
+    ImGui::Text("Center Frequency: %.0f Hz", gui::waterfall.getCenterFrequency());
+    ImGui::Text("Source name: %s", _this->sourceName.c_str());
+    ImGui::Text("ImGui version: %s", ImGui::GetVersion());
+    ImGui::Text("OpenGL info: GL_VENDOR = \"%s\"\nGL_RENDERER = \"%s\"\nGL_VERSION = \"%s\"",
+                (const char *) glGetString(GL_VENDOR),
+                (const char *) glGetString(GL_RENDERER),
+                (const char *) glGetString(GL_VERSION));
 
-        // ImGui::Checkbox("Bypass buffering", &sigpath::iqFrontEnd.inputBuffer.bypass);
+    ImGui::Checkbox("Show demo window", &_this->showDemoWindow);
 
-        // ImGui::Text("Buffering: %d", (sigpath::iqFrontEnd.inputBuffer.writeCur - sigpath::iqFrontEnd.inputBuffer.readCur + 32) % 32);
+    // ImGui::Checkbox("Bypass buffering", &sigpath::iqFrontEnd.inputBuffer.bypass);
 
-        if (ImGui::Button("Test Bug")) {
-            flog::error("Will this make the software crash?");
-        }
+    // ImGui::Text("Buffering: %d", (sigpath::iqFrontEnd.inputBuffer.writeCur - sigpath::iqFrontEnd.inputBuffer.readCur + 32) % 32);
 
-        if (ImGui::Button("Testing something")) {
-            gui::menu.order[0].open = true;
-            _this->firstMenuRender = true;
-        }
+    if (ImGui::Button("Reload Shaders")) {
+        gui::shaderManager.reloadShaders();
+    }
 
-        ImGui::Checkbox("WF Single Click", &gui::waterfall.VFOMoveSingleClick);
-        ImGui::Checkbox("Lock Menu Order", &gui::menu.locked);
+    if (ImGui::Button("Test Bug")) {
+        flog::error("Will this make the software crash?");
+    }
+
+    if (ImGui::Button("Testing something")) {
+        gui::menu.order[0].open = true;
+        _this->firstMenuRender = true;
+    }
+
+    ImGui::Checkbox("WF Single Click", &gui::waterfall.VFOMoveSingleClick);
+    ImGui::Checkbox("Lock Menu Order", &gui::menu.locked);
 }
 
 void MainWindow::drawDisplaysettingsMenu(void* ctx) {
@@ -369,7 +376,7 @@ void MainWindow::drawDisplaysettingsMenu(void* ctx) {
 void MainWindow::draw(ImVec2 size) {
     ZoneScoped;
     ImVec4 textCol = ImGui::GetStyleColorVec4(ImGuiCol_Text);
-    float narrowPanelWidth = buttonWidth_normal + ImGui::GetStyle().ItemSpacing.x * 2 + ImGui::GetStyle().WindowPadding.x * 2;
+    float narrowPanelWidth = style::buttonWidth_large + ImGui::GetStyle().ItemSpacing.x * 2 + ImGui::GetStyle().WindowPadding.x * 2;
 
     ImGui::WaterfallVFO* vfo = NULL;
     if (gui::waterfall.selectedVFO != "") {
@@ -445,7 +452,7 @@ void MainWindow::draw(ImVec2 size) {
 
     // Top bar
     ImVec2 framePadding = ImGui::GetStyle().WindowPadding;
-    framePadding.y = (buttonWidth_normal - ImGui::CalcTextSize("0").y) / 2.0f + framePadding.y;
+    framePadding.y = (style::buttonWidth_large - ImGui::CalcTextSize("0").y) / 2.0f + framePadding.y;
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, framePadding);
     ImGui::BeginMainMenuBar();
     ImGui::PopStyleVar();
@@ -455,12 +462,12 @@ void MainWindow::draw(ImVec2 size) {
 
     float barContentY = ImGui::GetCursorPosY() + ImGui::GetStyle().WindowPadding.y;
 
-    ImVec2 btnSize(buttonWidth_normal - buttonPadding_normal * 2, buttonWidth_normal - buttonPadding_normal * 2);
+    ImVec2 btnSize(style::buttonWidth_large - style::buttonPadding_large * 2, style::buttonWidth_large - style::buttonPadding_large * 2);
 
     // General settings
     ImGui::PushID(ImGui::GetID("sdrpp_generalsettingsMenu_btn"));
     ImGui::SetCursorPosY(barContentY);
-    if (ImGui::ImageButton(icons::SETTINGS, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol)) {
+    if (ImGui::ImageButton(icons::SETTINGS, btnSize, ImVec2(0, 0), ImVec2(1, 1), style::buttonPadding_large, ImVec4(0, 0, 0, 0), textCol)) {
         showGeneralsettingsMenu = true;
     }
     ImGui::PopID();
@@ -472,7 +479,7 @@ void MainWindow::draw(ImVec2 size) {
     // Display settings
     ImGui::PushID(ImGui::GetID("sdrpp_displaysettingsMenu_btn"));
     ImGui::SetCursorPosY(barContentY);
-    if (ImGui::ImageButton(icons::VIEW, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol)) {
+    if (ImGui::ImageButton(icons::VIEW, btnSize, ImVec2(0, 0), ImVec2(1, 1), style::buttonPadding_large, ImVec4(0, 0, 0, 0), textCol)) {
         showDisplaysettingsMenu = true;
     }
     ImGui::PopID();
@@ -489,14 +496,14 @@ void MainWindow::draw(ImVec2 size) {
     ImGui::SetCursorPosY(barContentY);
     if (playing) {
         ImGui::PushID(ImGui::GetID("sdrpp_stop_btn"));
-        if (ImGui::ImageButton(icons::STOP, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol) || ImGui::IsKeyPressed(ImGuiKey_End, false)) {
+        if (ImGui::ImageButton(icons::STOP, btnSize, ImVec2(0, 0), ImVec2(1, 1), style::buttonPadding_large, ImVec4(0, 0, 0, 0), textCol) || ImGui::IsKeyPressed(ImGuiKey_End, false)) {
             setPlayState(false);
         }
         ImGui::PopID();
     }
     else { // TODO: Might need to check if there even is a device
         ImGui::PushID(ImGui::GetID("sdrpp_play_btn"));
-        if (ImGui::ImageButton(icons::PLAY, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol) || ImGui::IsKeyPressed(ImGuiKey_End, false)) {
+        if (ImGui::ImageButton(icons::PLAY, btnSize, ImVec2(0, 0), ImVec2(1, 1), style::buttonPadding_large, ImVec4(0, 0, 0, 0), textCol) || ImGui::IsKeyPressed(ImGuiKey_End, false)) {
             setPlayState(true);
         }
         ImGui::PopID();
@@ -513,12 +520,12 @@ void MainWindow::draw(ImVec2 size) {
     ImGui::Separator();
 
     ImGui::SetCursorPosY(barContentY);
-    sigpath::sinkManager.showVolumeSlider(gui::waterfall.selectedVFO, "##_sdrpp_main_volume_", 200 * style::uiScale, buttonWidth_normal - buttonPadding_normal * 2, buttonPadding_normal, true);
+    sigpath::sinkManager.showVolumeSlider(gui::waterfall.selectedVFO, "##_sdrpp_main_volume_", 200 * style::uiScale, style::buttonWidth_large - style::buttonPadding_large * 2, style::buttonPadding_large, true);
 
     ImGui::SetCursorPosY(barContentY);
     if (tuningMode == tuner::TUNER_MODE_CENTER) {
         ImGui::PushID(ImGui::GetID("sdrpp_ena_st_btn"));
-        if (ImGui::ImageButton(icons::CENTER_TUNING, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol)) {
+        if (ImGui::ImageButton(icons::CENTER_TUNING, btnSize, ImVec2(0, 0), ImVec2(1, 1), style::buttonPadding_large, ImVec4(0, 0, 0, 0), textCol)) {
             tuningMode = tuner::TUNER_MODE_NORMAL;
             gui::waterfall.VFOMoveSingleClick = false;
             core::configManager.acquire();
@@ -529,7 +536,7 @@ void MainWindow::draw(ImVec2 size) {
     }
     else { // TODO: Might need to check if there even is a device
         ImGui::PushID(ImGui::GetID("sdrpp_dis_st_btn"));
-        if (ImGui::ImageButton(icons::NORMAL_TUNING, btnSize, ImVec2(0, 0), ImVec2(1, 1), buttonPadding_normal, ImVec4(0, 0, 0, 0), textCol)) {
+        if (ImGui::ImageButton(icons::NORMAL_TUNING, btnSize, ImVec2(0, 0), ImVec2(1, 1), style::buttonPadding_large, ImVec4(0, 0, 0, 0), textCol)) {
             tuningMode = tuner::TUNER_MODE_CENTER;
             gui::waterfall.VFOMoveSingleClick = true;
             tuner::tune(tuner::TUNER_MODE_CENTER, gui::waterfall.selectedVFO, gui::freqSelect.frequency);
@@ -553,9 +560,9 @@ void MainWindow::draw(ImVec2 size) {
     ImGui::SNRMeter((vfo != NULL) ? gui::waterfall.selectedVFOSNR : 0);
 
     // Logo button
-    ImGui::SetCursorPosX(ImGui::GetWindowSize().x - buttonWidth_normal - ImGui::GetStyle().WindowPadding.x);
+    ImGui::SetCursorPosX(ImGui::GetWindowSize().x - style::buttonWidth_large - ImGui::GetStyle().WindowPadding.x);
     ImGui::SetCursorPosY(barContentY);
-    if (ImGui::ImageButton(icons::LOGO, ImVec2(buttonWidth_normal, buttonWidth_normal), ImVec2(0, 0), ImVec2(1, 1), 0)) {
+    if (ImGui::ImageButton(icons::LOGO, ImVec2(style::buttonWidth_large, style::buttonWidth_large), ImVec2(0, 0), ImVec2(1, 1), 0)) {
         showCredits = true;
     }
     if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
@@ -723,13 +730,13 @@ waterfallUnlocked:
         ImVec2 windowSize = ImGui::GetWindowSize();
 
         ImGui::PushID(ImGui::GetID("sdrpp_leftMenuToggle_btn"));
-        int buttonPadding = buttonPadding_normal;
-        float buttonImgWidth = buttonWidth_normal - buttonPadding * 2;
+        int buttonPadding = buttonPadding;
+        float buttonImgWidth = style::buttonWidth_large - buttonPadding * 2;
         if (showMenuLeft) {
-            ImGui::SetCursorPosX(windowSize.x - buttonWidth_normal - ImGui::GetStyle().WindowPadding.x);
+            ImGui::SetCursorPosX(windowSize.x - style::buttonWidth_large - ImGui::GetStyle().WindowPadding.x);
         }
         else {
-            ImGui::SetCursorPosX(windowSize.x / 2.0f - buttonWidth_normal / 2.0f);
+            ImGui::SetCursorPosX(windowSize.x / 2.0f - style::buttonWidth_large / 2.0f);
         }
         if (ImGui::ImageButton(showMenuLeft ? icons::LEFT_PANEL_CLOSE : icons::LEFT_PANEL_OPEN, ImVec2(buttonImgWidth, buttonImgWidth), ImVec2(0, 0), ImVec2(1, 1), buttonPadding, ImVec4(0, 0, 0, 0), textCol)) {
             showMenuLeft = !showMenuLeft;
@@ -745,6 +752,7 @@ waterfallUnlocked:
 
         if (showMenuLeft) {
             ImGui::Separator();
+            ImGui::BeginChild("##column_l_modules");
             if (gui::menu.draw(firstMenuRender, Menu::MenuOption_Location::left)) {
                 core::configManager.acquire();
                 json arr = json::array();
@@ -763,6 +771,7 @@ waterfallUnlocked:
 
                 core::configManager.release(true);
             }
+            ImGui::EndChild();
         }
     }
 
@@ -806,13 +815,11 @@ waterfallUnlocked:
     ImGui::SetCursorPosY(ImGui::GetStyle().WindowPadding.y);
     if (ImGui::BeginChild("WaterfallControls", ImVec2(0, 0), false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
         ImVec2 windowSize = ImGui::GetWindowSize();
-
-        int buttonPadding = buttonPadding_normal;
-        float buttonWidth = buttonWidth_normal - buttonPadding * 2;
+        ImVec2 btnSize(style::buttonWidth_large - style::buttonPadding_large * 2, style::buttonWidth_large - style::buttonPadding_large * 2);
 
         ImGui::PushID(ImGui::GetID("sdrpp_bandplanExpl_btn"));
-        ImGui::SetCursorPosX(windowSize.x / 2.0f - buttonWidth / 2.0f - buttonPadding);
-        if (ImGui::ImageButton(icons::EXPLORE, ImVec2(buttonWidth, buttonWidth), ImVec2(0, 0), ImVec2(1, 1), buttonPadding, ImVec4(0, 0, 0, 0), textCol)) {
+        ImGui::SetCursorPosX((windowSize.x - style::buttonWidth_large) / 2.0f);
+        if (ImGui::ImageButton(icons::EXPLORE, btnSize, ImVec2(0, 0), ImVec2(1, 1), style::buttonPadding_large, ImVec4(0, 0, 0, 0), textCol)) {
             bandplanmenu::openExplorer();
         }
         ImGui::PopID();
@@ -962,10 +969,10 @@ waterfallUnlocked:
         ImVec2 windowSize = ImGui::GetWindowSize();
 
         ImGui::PushID(ImGui::GetID("sdrpp_rightMenuToggle_btn"));
-        int buttonPadding = buttonPadding_normal;
-        float buttonImgWidth = buttonWidth_normal - buttonPadding * 2;
+        int buttonPadding = buttonPadding;
+        float buttonImgWidth = style::buttonWidth_large - buttonPadding * 2;
         if (!showMenuRight) {
-            ImGui::SetCursorPosX(windowSize.x / 2.0f - buttonWidth_normal / 2.0f);
+            ImGui::SetCursorPosX(windowSize.x / 2.0f - style::buttonWidth_large / 2.0f);
         }
         if (ImGui::ImageButton(showMenuRight ? icons::RIGHT_PANEL_CLOSE : icons::RIGHT_PANEL_OPEN, ImVec2(buttonImgWidth, buttonImgWidth), ImVec2(0, 0), ImVec2(1, 1), buttonPadding, ImVec4(0, 0, 0, 0), textCol)) {
             showMenuRight = !showMenuRight;
@@ -980,6 +987,7 @@ waterfallUnlocked:
         }
         if (showMenuRight) {
             ImGui::Separator();
+            ImGui::BeginChild("##column_l_modules");
             if (gui::menu.draw(firstMenuRender, Menu::MenuOption_Location::right)) {
                 core::configManager.acquire();
                 json arr = json::array();
@@ -998,6 +1006,7 @@ waterfallUnlocked:
 
                 core::configManager.release(true);
             }
+            ImGui::EndChild();
         }
     }
     ImGui::EndChild();
